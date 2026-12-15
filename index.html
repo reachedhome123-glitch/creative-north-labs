@@ -405,4 +405,164 @@
         </details>
         <details class="faq-item">
           <summary>Is Creative North Labs completely free to use?</summary>
-          <p>Yes. All standa
+                    <p>Yes. All standard Image and PDF tools are free to use without daily file caps, forced sign-ups, or hidden watermarks.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Does it work on mobile phones without installing an app?</summary>
+          <p>Yes. The entire platform is mobile-first and works directly inside Chrome, Safari, or Edge on both Android and iOS devices.</p>
+        </details>
+        <details class="faq-item">
+          <summary>When will the "Coming Soon" tools go live?</summary>
+          <p>We are actively launching new tools every week—starting with Advance Image Resizer, followed by Image Compressor, Format Converter, Merge PDF, and Images to PDF.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a href="/" class="logo" style="margin-bottom:12px;">
+            <span class="logo-mark">CN</span>
+            Creative North <span>Labs</span>
+          </a>
+          <p style="font-size:0.88rem;max-width:300px;">Fast, private, browser-based Photo &amp; PDF utilities built for students, creators, and professionals worldwide.</p>
+        </div>
+
+        <div class="footer-col">
+          <h5>Popular Tools</h5>
+          <ul>
+            <li><a href="image-resizer.html">Advance Image Resizer</a></li>
+            <li><a href="#tools" data-jump="image">Image Compressor</a></li>
+            <li><a href="#tools" data-jump="pdf">Merge PDF</a></li>
+            <li><a href="#tools" data-jump="pdf">Images to PDF</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h5>Categories</h5>
+          <ul>
+            <li><a href="#tools" data-jump="image">Image Tools</a></li>
+            <li><a href="#tools" data-jump="pdf">PDF Tools</a></li>
+            <li><a href="#tools" data-jump="convert">File Converters</a></li>
+            <li><a href="#faq">Help &amp; FAQ</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h5>Company &amp; Legal</h5>
+          <ul>
+            <li><a href="#privacy">Privacy Architecture</a></li>
+            <li><a href="#how-it-works">How It Works</a></li>
+            <li><a href="#" class="legal-soon">Privacy Policy</a></li>
+            <li><a href="#" class="legal-soon">Terms &amp; Contact</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      themeToggle.textContent = '☀️';
+    }
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (isDark) {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.setItem('cnl-theme', 'light');
+        themeToggle.textContent = '🌙';
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        localStorage.setItem('cnl-theme', 'dark');
+        themeToggle.textContent = '☀️';
+      }
+    });
+
+    const menuToggle = document.getElementById('menuToggle');
+    const mobileMenu = document.getElementById('mobileMenu');
+    menuToggle.addEventListener('click', () => mobileMenu.classList.toggle('open'));
+
+    const searchInput = document.getElementById('toolSearch');
+    const clearSearch = document.getElementById('clearSearch');
+    const tabs = document.querySelectorAll('.tab-btn');
+    const cards = document.querySelectorAll('#toolsGrid .card');
+    const toolCount = document.getElementById('toolCount');
+    const emptyState = document.getElementById('emptyState');
+    let activeFilter = 'all';
+
+    function filterTools() {
+      const q = searchInput.value.trim().toLowerCase();
+      clearSearch.style.display = q ? 'grid' : 'none';
+      let visible = 0;
+      cards.forEach((card) => {
+        const cats = card.dataset.cat || '';
+        const status = card.dataset.status || '';
+        const text = (card.textContent + ' ' + (card.dataset.keywords || '')).toLowerCase();
+        const matchCat = activeFilter === 'all' || (activeFilter === 'live' ? status === 'live' : cats.includes(activeFilter));
+        if (matchCat && (!q || text.includes(q))) {
+          card.style.display = 'flex';
+          visible++;
+        } else {
+          card.style.display = 'none';
+        }
+      });
+      toolCount.textContent = `Showing ${visible} ${visible === 1 ? 'tool' : 'tools'}`;
+      emptyState.style.display = visible === 0 ? 'block' : 'none';
+    }
+
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tabs.forEach((t) => t.classList.remove('active'));
+        btn.classList.add('active');
+        activeFilter = btn.dataset.filter;
+        filterTools();
+      });
+    });
+
+    searchInput.addEventListener('input', filterTools);
+    clearSearch.addEventListener('click', () => { searchInput.value = ''; filterTools(); });
+
+    document.querySelectorAll('[data-jump]').forEach((link) => {
+      link.addEventListener('click', () => {
+        const targetTab = document.querySelector(`.tab-btn[data-filter="${link.dataset.jump}"]`);
+        if (targetTab) targetTab.click();
+        mobileMenu.classList.remove('open');
+      });
+    });
+
+    const toast = document.getElementById('toast');
+    let toastTimer;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    document.querySelectorAll('.card[data-status="soon"]').forEach((card) => {
+      card.addEventListener('click', () => {
+        showToast(`🚀 "${card.querySelector('h3').textContent}" is launching soon!`);
+      });
+    });
+
+    document.querySelectorAll('.legal-soon').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        showToast('Legal & Contact pages will be published right before AdSense setup.');
+      });
+    });
+  </script>
+</body>
+</html>
+

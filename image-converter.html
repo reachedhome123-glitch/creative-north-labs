@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image Format Converter (JPG, PNG, WebP) — Creative North Labs</title>
+  <meta name="description" content="Convert images between JPG, PNG, and WebP formats instantly in your browser. Bulk conversion, transparency background control, ZIP download, 100% private." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 880px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 20px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 36px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .controls { display: none; margin-top: 22px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .preset-btn { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.82rem; font-weight: 600; transition: all 0.2s; }
+    .preset-btn:hover, .preset-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .field label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .field input, .field select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.94rem; background: var(--bg); color: var(--text); outline: none; }
+    .field input:disabled { opacity: 0.5; cursor: not-allowed; }
+    .color-row { display: flex; align-items: center; gap: 8px; }
+    .color-row input[type="color"] { width: 46px; height: 42px; padding: 3px; cursor: pointer; flex-shrink: 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .btn { padding: 11px 18px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; display: none; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .file-list { margin-top: 18px; display: flex; flex-direction: column; gap: 12px; }
+    .file-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; flex-wrap: wrap; }
+    .file-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+    .thumb { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+    .file-meta { min-width: 0; }
+    .file-name { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+    .file-sizes { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+    .file-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fmt-pill { padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.76rem; font-weight: 700; }
+    .fmt-pill.done { background: var(--success-bg); color: var(--success-text); }
+    .dl-btn { padding: 7px 13px; border-radius: 8px; background: #16a34a; color: #fff; font-size: 0.8rem; font-weight: 600; }
+    .rm-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 1rem; display: grid; place-items: center; }
+    .rm-btn:hover { color: #e11d48; border-color: #e11d48; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Image Format Converter</h1>
+        <p>Convert JPG, PNG, WebP, GIF, BMP, or SVG images locally in your browser. Bulk convert with 100% privacy.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop one or multiple images</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Supports JPG, PNG, WebP, BMP, GIF, SVG • Zero uploads</p>
+        <span class="drop-btn">Select Images</span>
+        <input type="file" id="fileInput" accept="image/*" multiple />
+      </div>
+
+      <div class="controls" id="controls">
+        <div class="presets">
+          <button type="button" class="preset-btn active" data-fmt="image/jpeg" data-q="92">Convert to JPG</button>
+          <button type="button" class="preset-btn" data-fmt="image/png" data-q="100">Convert to PNG</button>
+          <button type="button" class="preset-btn" data-fmt="image/webp" data-q="85">Convert to WebP</button>
+        </div>
+
+        <div class="control-grid">
+          <div class="field">
+            <label for="formatSelect">Target Format</label>
+            <select id="formatSelect">
+              <option value="image/jpeg">JPG (Universal &amp; Lightweight)</option>
+              <option value="image/png">PNG (Lossless &amp; Transparent)</option>
+              <option value="image/webp">WebP (Modern &amp; Smallest)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="qualityInput">Quality: <span id="qualityVal">92</span>%</label>
+            <input type="range" id="qualityInput" min="20" max="100" value="92" />
+          </div>
+          <div class="field" id="bgField">
+            <label for="bgColor">Transparency Fill (For JPG)</label>
+            <div class="color-row">
+              <input type="color" id="bgColor" value="#ffffff" />
+              <select id="bgPreset">
+                <option value="#ffffff">White (#FFF)</option>
+                <option value="#000000">Black (#000)</option>
+                <option value="#f1f5f9">Light Gray</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="convertBtn">Convert Images</button>
+          <button type="button" class="btn btn-success" id="downloadAllBtn">Download ZIP</button>
+          <button type="button" class="btn btn-ghost" id="addMoreBtn">+ Add More</button>
+          <button type="button" class="btn btn-ghost" id="clearBtn">Clear All</button>
+        </div>
+
+        <div class="file-list" id="fileList"></div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How Browser-Based Format Conversion Works</h2>
+      <p>Creative North Labs converts your images directly on your device using native HTML5 Canvas rendering—no files are uploaded to external servers.</p>
+      <ul>
+        <li><strong>JPG for Compatibility:</strong> Ideal for exam portals, email, and sharing. Choose a clean white or custom background when converting transparent PNGs.</li>
+        <li><strong>PNG for Transparency:</strong> Keeps sharp edges and transparent backgrounds intact for logos, graphics, and screenshots.</li>
+        <li><strong>WebP for Websites:</strong> Delivers smaller file sizes with both high clarity and full transparency support.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      themeToggle.textContent = '☀️';
+    }
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (isDark) {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.setItem('cnl-theme', 'light');
+        themeToggle.textContent = '🌙';
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        localStorage.setItem('cnl-theme', 'dark');
+        themeToggle.textContent = '☀️';
+      }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), controls = $('controls');
+    const formatSelect = $('formatSelect'), qualityInput = $('qualityInput'), qualityVal = $('qualityVal');
+    const bgField = $('bgField'), bgColor = $('bgColor'), bgPreset = $('bgPreset');
+    const convertBtn = $('convertBtn'), downloadAllBtn = $('downloadAllBtn');
+    const addMoreBtn = $('addMoreBtn'), clearBtn = $('clearBtn'), fileList = $('fileList');
+
+    let items = [];
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+    const esc = (s) => s.replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const getExt = (f) => ((f.name.includes('.') ? f.name.split('.').pop() : f.type.split('/')[1]) || 'IMG').toUpperCase().replace('JPEG', 'JPG');
+    const targetLabel = (mime) => mime.split('/')[1].toUpperCase().replace('JPEG', 'JPG');
+
+    function syncControls() {
+      const fmt = formatSelect.value;
+      const isPng = fmt === 'image/png';
+      qualityInput.disabled = isPng;
+      qualityVal.textContent = isPng ? 'Lossless (100)' : qualityInput.value;
+      bgField.style.display = fmt === 'image/jpeg' ? 'block' : 'none';
+      document.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('active', b.dataset.fmt === fmt));
+    }
+
+    formatSelect.addEventListener('change', syncControls);
+    qualityInput.addEventListener('input', () => { qualityVal.textContent = qualityInput.value; });
+    bgPreset.addEventListener('change', () => { bgColor.value = bgPreset.value; });
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        formatSelect.value = btn.dataset.fmt;
+        qualityInput.value = btn.dataset.q;
+        syncControls();
+      });
+    });
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    addMoreBtn.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); addFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+
+    function addFiles(files) {
+      Array.from(files).forEach((file) => {
+        if (!file.type.startsWith('image/')) return;
+        items.push({ id: Math.random().toString(36).slice(2), file, srcExt: getExt(file), thumb: URL.createObjectURL(file), outBlob: null, outUrl: null, outName: '', outExt: '' });
+      });
+      if (items.length) { dropZone.style.display = 'none'; controls.style.display = 'block'; renderList(); }
+    }
+
+    function renderList() {
+      fileList.innerHTML = '';
+      const destExt = targetLabel(formatSelect.value);
+      items.forEach((it) => {
+        const div = document.createElement('div');
+        div.className = 'file-item';
+        const info = it.outBlob
+          ? `${fmtSize(it.file.size)} &rarr; <strong>${fmtSize(it.outBlob.size)}</strong>`
+          : `${fmtSize(it.file.size)} &bull; Ready`;
+        div.innerHTML = `
+          <div class="file-left">
+            <img class="thumb" src="${it.outUrl || it.thumb}" alt="thumb" />
+            <div class="file-meta">
+              <div class="file-name">${esc(it.file.name)}</div>
+              <div class="file-sizes">${info}</div>
+            </div>
+          </div>
+          <div class="file-right">
+            <span class="fmt-pill ${it.outBlob ? 'done' : ''}">${it.srcExt} &rarr; ${it.outExt || destExt}</span>
+            ${it.outUrl ? `<a class="dl-btn" href="${it.outUrl}" download="${esc(it.outName)}">Download</a>` : ''}
+            <button type="button" class="rm-btn" data-rm="${it.id}" aria-label="Remove">×</button>
+          </div>`;
+        fileList.appendChild(div);
+      });
+      downloadAllBtn.style.display = items.filter((x) => x.outBlob).length > 1 ? 'inline-flex' : 'none';
+    }
+
+    fileList.addEventListener('click', (e) => {
+      const rmId = e.target.dataset.rm;
+      if (!rmId) return;
+      const idx = items.findIndex((x) => x.id === rmId);
+      if (idx > -1) {
+        URL.revokeObjectURL(items[idx].thumb);
+        if (items[idx].outUrl) URL.revokeObjectURL(items[idx].outUrl);
+        items.splice(idx, 1);
+        if (!items.length) { controls.style.display = 'none'; dropZone.style.display = 'block'; }
+        renderList();
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      items.forEach((it) => { URL.revokeObjectURL(it.thumb); if (it.outUrl) URL.revokeObjectURL(it.outUrl); });
+      items = [];
+      controls.style.display = 'none';
+      downloadAllBtn.style.display = 'none';
+      dropZone.style.display = 'block';
+    });
+
+    const loadImg = (url) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const toBlob = (c, fmt, q) => new Promise((res) => c.toBlob((b) => res(b), fmt, q));
+
+    convertBtn.addEventListener('click', async () => {
+      if (!items.length) return;
+      convertBtn.disabled = true;
+      const fmt = formatSelect.value;
+      const q = parseInt(qualityInput.value) / 100;
+      const fill = bgColor.value || '#ffffff';
+
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        convertBtn.textContent = `Converting ${i + 1}/${items.length}...`;
+        const url = URL.createObjectURL(it.file);
+        try {
+          const img = await loadImg(url);
+          const w = img.naturalWidth || img.width || 1024;
+          const h = img.naturalHeight || img.height || 1024;
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (fmt === 'image/jpeg') { ctx.fillStyle = fill; ctx.fillRect(0, 0, w, h); }
+          ctx.drawImage(img, 0, 0, w, h);
+          let outFmt = fmt;
+          let blob = await toBlob(canvas, outFmt, outFmt === 'image/png' ? undefined : q);
+          if (!blob) { outFmt = 'image/png'; blob = await toBlob(canvas, outFmt); }
+          if (it.outUrl) URL.revokeObjectURL(it.outUrl);
+          const ext = outFmt.split('/')[1].replace('jpeg', 'jpg');
+          it.outBlob = blob;
+          it.outUrl = URL.createObjectURL(blob);
+          it.outExt = ext.toUpperCase();
+          it.outName = it.file.name.replace(/\.[^/.]+$/, '') + '.' + ext;
+        } catch (err) {
+          console.error(err);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+
+      renderList();
+      convertBtn.textContent = 'Convert Images';
+      convertBtn.disabled = false;
+    });
+
+    downloadAllBtn.addEventListener('click', async () => {
+      const ready = items.filter((it) => it.outBlob);
+      if (!ready.length) return;
+      if (typeof JSZip !== 'undefined') {
+        downloadAllBtn.textContent = 'Creating ZIP...';
+        downloadAllBtn.disabled = true;
+        const zip = new JSZip();
+        const used = {};
+        ready.forEach((it) => {
+          let name = it.outName;
+          if (used[name]) { used[name]++; name = name.replace(/(\.[^.]+)$/, `-${used[name]}$1`); }
+          else { used[name] = 1; }
+          zip.file(name, it.outBlob);
+        });
+        const zBlob = await zip.generateAsync({ type: 'blob' });
+        const zUrl = URL.createObjectURL(zBlob);
+        const a = document.createElement('a');
+        a.href = zUrl; a.download = 'creative-north-converted.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(zUrl), 3000);
+        downloadAllBtn.textContent = 'Download ZIP';
+        downloadAllBtn.disabled = false;
+      } else {
+        ready.forEach((it, idx) => setTimeout(() => {
+          const a = document.createElement('a');
+          a.href = it.outUrl; a.download = it.outName;
+          document.body.appendChild(a); a.click(); a.remove();
+        }, idx * 250));
+      }
+    });
+
+    syncControls();
+  </script>
+</body>
+</html>

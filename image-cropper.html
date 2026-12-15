@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Image Cropper (Presets & Circle Crop) — Creative North Labs</title>
+  <meta name="description" content="Crop images online with pixel precision, social media aspect ratios, passport presets, circle crop, rotate and straighten. 100% private in your browser." />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 920px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 20px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .workspace { display: none; margin-top: 18px; }
+    .stage-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 0.84rem; color: var(--muted); }
+    .dim-pill { padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.8rem; }
+    .stage { width: 100%; height: 420px; max-height: 60vh; background: #0f172a; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; touch-action: none; }
+    .stage img { display: block; max-width: 100%; }
+    .stage.circle-mode .cropper-view-box, .stage.circle-mode .cropper-face { border-radius: 50%; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+    .t-btn { padding: 8px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.82rem; font-weight: 600; transition: all 0.2s; }
+    .t-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .presets-label { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin: 14px 0 8px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .preset-btn { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.8rem; font-weight: 600; transition: all 0.2s; }
+    .preset-btn:hover, .preset-btn.active { border-color: var(--accent); color: #fff; background: var(--accent); }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .field label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.92rem; background: var(--bg); color: var(--text); outline: none; }
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+    .field input:disabled { opacity: 0.5; cursor: not-allowed; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; }
+    .btn:hover { opacity: 0.92; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; display: none; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .result-box { display: none; margin-top: 22px; padding: 18px; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; text-align: center; }
+    .result-meta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; font-size: 0.86rem; color: var(--muted); }
+    .checker { display: inline-block; padding: 10px; border-radius: 10px; background-image: linear-gradient(45deg, var(--surface-2) 25%, transparent 25%), linear-gradient(-45deg, var(--surface-2) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--surface-2) 75%), linear-gradient(-45deg, transparent 75%, var(--surface-2) 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
+    .result-box img { max-width: 100%; max-height: 340px; display: block; border-radius: 6px; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Smart Image Cropper</h1>
+        <p>Crop photos freely or lock exact social media, passport, and circle DP ratios locally in your browser. Zero uploads.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop your image here</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Supports JPG, PNG, WebP • Touch &amp; Desktop Precision</p>
+        <span class="drop-btn">Choose Image</span>
+        <input type="file" id="fileInput" accept="image/*" />
+      </div>
+
+      <div class="workspace" id="workspace">
+        <div class="stage-top">
+          <span id="origMeta">Original: -</span>
+          <span class="dim-pill" id="liveDims">Selection: 0 × 0 px</span>
+        </div>
+
+        <div class="stage" id="stage"><img id="cropImg" alt="Crop Workspace" /></div>
+
+        <div class="toolbar">
+          <button type="button" class="t-btn" id="zoomIn">🔍 Zoom +</button>
+          <button type="button" class="t-btn" id="zoomOut">🔎 Zoom −</button>
+          <button type="button" class="t-btn" id="rotLeft">↺ −90°</button>
+          <button type="button" class="t-btn" id="rotRight">↻ +90°</button>
+          <button type="button" class="t-btn" id="flipH">⇄ Flip H</button>
+          <button type="button" class="t-btn" id="flipV">⇅ Flip V</button>
+          <button type="button" class="t-btn" id="resetCrop">⟲ Reset</button>
+        </div>
+
+        <div class="presets-label">Aspect Ratio &amp; Shape Presets</div>
+        <div class="presets">
+          <button type="button" class="preset-btn active" data-ratio="free">Free</button>
+          <button type="button" class="preset-btn" data-ratio="1">1:1 Square</button>
+          <button type="button" class="preset-btn" data-ratio="circle">◯ Circle DP</button>
+          <button type="button" class="preset-btn" data-ratio="1.7778">16:9 YouTube</button>
+          <button type="button" class="preset-btn" data-ratio="0.5625">9:16 Reels</button>
+          <button type="button" class="preset-btn" data-ratio="0.8">4:5 Insta</button>
+          <button type="button" class="preset-btn" data-ratio="0.7778">Passport (35×45)</button>
+          <button type="button" class="preset-btn" data-ratio="1.5">3:2 Photo</button>
+        </div>
+
+        <div class="control-grid">
+          <div class="field">
+            <label for="wInput">Crop Width (px)</label>
+            <input type="number" id="wInput" min="10" />
+          </div>
+          <div class="field">
+            <label for="hInput">Crop Height (px)</label>
+            <input type="number" id="hInput" min="10" />
+          </div>
+          <div class="field">
+            <label for="tiltInput">Straighten: <span id="tiltVal">0°</span></label>
+            <input type="range" id="tiltInput" min="-45" max="45" value="0" />
+          </div>
+          <div class="field">
+            <label for="formatSelect">Output Format</label>
+            <select id="formatSelect">
+              <option value="image/jpeg">JPG (Standard)</option>
+              <option value="image/png">PNG (Transparent / Lossless)</option>
+              <option value="image/webp">WebP (Smallest Size)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="qualityInput">Quality: <span id="qualityVal">92</span>%</label>
+            <input type="range" id="qualityInput" min="20" max="100" value="92" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="cropBtn">Crop &amp; Preview</button>
+          <a class="btn btn-success" id="downloadBtn" download="cropped-image.jpg">Download Cropped Image</a>
+          <button type="button" class="btn btn-ghost" id="newImgBtn">New Image</button>
+        </div>
+
+        <div class="result-box" id="resultBox">
+          <div class="result-meta">
+            <strong>Cropped Output Ready</strong>
+            <span id="outMeta">-</span>
+          </div>
+          <div class="checker"><img id="resultImg" alt="Cropped Preview" /></div>
+        </div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How Smart Precision Cropping Works Privately</h2>
+      <p>Every crop, rotation, and circular mask runs locally inside your browser using HTML5 Canvas. Your personal photos never touch any remote server.</p>
+      <ul>
+        <li><strong>Social &amp; Passport Presets:</strong> Switch effortlessly between 1:1 profile squares, 16:9 YouTube thumbnails, 9:16 Shorts/Reels, and standard passport proportions.</li>
+        <li><strong>True Circle Crop:</strong> Cut perfectly round avatars with clean transparent PNG corners—ready for LinkedIn, Discord, YouTube, or resumes.</li>
+        <li><strong>Tilt &amp; Straighten:</strong> Fix slightly tilted horizons or scanned documents with single-degree angle accuracy.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      themeToggle.textContent = '☀️';
+    }
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (isDark) {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.setItem('cnl-theme', 'light');
+        themeToggle.textContent = '🌙';
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        localStorage.setItem('cnl-theme', 'dark');
+        themeToggle.textContent = '☀️';
+      }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), workspace = $('workspace');
+    const stage = $('stage'), cropImg = $('cropImg'), origMeta = $('origMeta'), liveDims = $('liveDims');
+    const wInput = $('wInput'), hInput = $('hInput'), tiltInput = $('tiltInput'), tiltVal = $('tiltVal');
+    const formatSelect = $('formatSelect'), qualityInput = $('qualityInput'), qualityVal = $('qualityVal');
+    const cropBtn = $('cropBtn'), downloadBtn = $('downloadBtn'), newImgBtn = $('newImgBtn');
+    const resultBox = $('resultBox'), resultImg = $('resultImg'), outMeta = $('outMeta');
+
+    let cropper = null, srcUrl = null, outUrl = null, origName = 'image';
+    let isCircle = false, sx = 1, sy = 1, baseRot = 0, tiltRot = 0;
+
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+
+    function syncQuality() {
+      const isPng = formatSelect.value === 'image/png';
+      qualityInput.disabled = isPng;
+      qualityVal.textContent = isPng ? 'Lossless (100)' : qualityInput.value;
+    }
+    formatSelect.addEventListener('change', syncQuality);
+    qualityInput.addEventListener('input', syncQuality);
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+    fileInput.addEventListener('change', (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); fileInput.value = ''; });
+
+    function loadFile(file) {
+      if (!file.type.startsWith('image/')) { alert('Please choose a valid image file.'); return; }
+      if (typeof Cropper === 'undefined') { alert('Cropper engine is still loading. Please try again in a second.'); return; }
+      origName = file.name.replace(/\.[^/.]+$/, '');
+      if (cropper) { cropper.destroy(); cropper = null; }
+      if (srcUrl) URL.revokeObjectURL(srcUrl);
+      srcUrl = URL.createObjectURL(file);
+
+      sx = 1; sy = 1; baseRot = 0; tiltRot = 0; isCircle = false;
+      tiltInput.value = 0; tiltVal.textContent = '0°';
+      stage.classList.remove('circle-mode');
+      document.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('active', b.dataset.ratio === 'free'));
+      resultBox.style.display = 'none';
+      downloadBtn.style.display = 'none';
+      dropZone.style.display = 'none';
+      workspace.style.display = 'block';
+
+      cropImg.onload = () => {
+        origMeta.textContent = `Original: ${cropImg.naturalWidth}×${cropImg.naturalHeight} px (${fmtSize(file.size)})`;
+        cropper = new Cropper(cropImg, {
+          viewMode: 1,
+          dragMode: 'move',
+          autoCropArea: 0.85,
+          responsive: true,
+          restore: false,
+          guides: true,
+          center: true,
+          cropBoxMovable: true,
+          cropBoxResizable: true,
+          toggleDragModeOnDblclick: false,
+          crop(e) {
+            const w = Math.max(1, Math.round(e.detail.width));
+            const h = Math.max(1, Math.round(e.detail.height));
+            liveDims.textContent = `Selection: ${w} × ${h} px`;
+            if (document.activeElement !== wInput) wInput.value = w;
+            if (document.activeElement !== hInput) hInput.value = h;
+          }
+        });
+      };
+      cropImg.src = srcUrl;
+    }
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!cropper) return;
+        document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const r = btn.dataset.ratio;
+        if (r === 'circle') {
+          isCircle = true;
+          stage.classList.add('circle-mode');
+          cropper.setAspectRatio(1);
+          if (formatSelect.value === 'image/jpeg') { formatSelect.value = 'image/png'; syncQuality(); }
+        } else {
+          isCircle = false;
+          stage.classList.remove('circle-mode');
+          cropper.setAspectRatio(r === 'free' ? NaN : parseFloat(r));
+        }
+      });
+    });
+
+    $('zoomIn').addEventListener('click', () => cropper && cropper.zoom(0.15));
+    $('zoomOut').addEventListener('click', () => cropper && cropper.zoom(-0.15));
+    $('rotLeft').addEventListener('click', () => { if (!cropper) return; baseRot = (baseRot - 90) % 360; cropper.rotateTo(baseRot + tiltRot); });
+    $('rotRight').addEventListener('click', () => { if (!cropper) return; baseRot = (baseRot + 90) % 360; cropper.rotateTo(baseRot + tiltRot); });
+    $('flipH').addEventListener('click', () => { if (!cropper) return; sx = -sx; cropper.scaleX(sx); });
+    $('flipV').addEventListener('click', () => { if (!cropper) return; sy = -sy; cropper.scaleY(sy); });
+    $('resetCrop').addEventListener('click', () => {
+      if (!cropper) return;
+      sx = 1; sy = 1; baseRot = 0; tiltRot = 0;
+      tiltInput.value = 0; tiltVal.textContent = '0°';
+      cropper.reset();
+    });
+
+    tiltInput.addEventListener('input', () => {
+      tiltRot = parseInt(tiltInput.value) || 0;
+      tiltVal.textContent = `${tiltRot}°`;
+      if (cropper) cropper.rotateTo(baseRot + tiltRot);
+    });
+
+    wInput.addEventListener('change', () => { const v = parseInt(wInput.value); if (cropper && v >= 10) cropper.setData({ width: v }); });
+    hInput.addEventListener('change', () => { const v = parseInt(hInput.value); if (cropper && v >= 10) cropper.setData({ height: v }); });
+
+    newImgBtn.addEventListener('click', () => {
+      if (cropper) { cropper.destroy(); cropper = null; }
+      workspace.style.display = 'none';
+      dropZone.style.display = 'block';
+      resultBox.style.display = 'none';
+      downloadBtn.style.display = 'none';
+    });
+
+    cropBtn.addEventListener('click', () => {
+      if (!cropper) return;
+      let fmt = formatSelect.value;
+      if (isCircle && fmt === 'image/jpeg') { fmt = 'image/png'; formatSelect.value = fmt; syncQuality(); }
+      const raw = cropper.getCroppedCanvas({
+        maxWidth: 4096,
+        maxHeight: 4096,
+        fillColor: fmt === 'image/jpeg' ? '#ffffff' : 'transparent',
+        imageSmoothingEnabled: true,
+        imageSmoothingQuality: 'high'
+      });
+      if (!raw) return;
+
+      let finalCanvas = raw;
+      if (isCircle) {
+        const size = Math.min(raw.width, raw.height);
+        const c = document.createElement('canvas');
+        c.width = size; c.height = size;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.beginPath();
+        ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(raw, (raw.width - size) / 2, (raw.height - size) / 2, size, size, 0, 0, size, size);
+        finalCanvas = c;
+      }
+
+      const q = parseInt(qualityInput.value) / 100;
+      finalCanvas.toBlob((blob) => {
+        if (!blob) return;
+        if (outUrl) URL.revokeObjectURL(outUrl);
+        outUrl = URL.createObjectURL(blob);
+        const ext = fmt.split('/')[1].replace('jpeg', 'jpg');
+        resultImg.src = outUrl;
+        outMeta.textContent = `${finalCanvas.width}×${finalCanvas.height} px • ${fmtSize(blob.size)} (${ext.toUpperCase()})`;
+        downloadBtn.href = outUrl;
+        downloadBtn.download = `${origName}${isCircle ? '-circle' : '-cropped'}.${ext}`;
+        downloadBtn.style.display = 'inline-flex';
+        resultBox.style.display = 'block';
+            resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, fmt, fmt === 'image/png' ? undefined : q);
+    });
+
+    syncQuality();
+  </script>
+</body>
+</html>

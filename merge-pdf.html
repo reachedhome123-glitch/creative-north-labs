@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merge PDF Online (Reorder, Page Ranges & A4 Fit) — Creative North Labs</title>
+  <meta name="description" content="Combine multiple PDF files into one clean document locally in your browser. Reorder files, pick page ranges, rotate, standardize to A4, and add page numbers privately." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 940px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .err-bar { display: none; margin-top: 14px; padding: 11px 14px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-size: 0.86rem; font-weight: 600; }
+    .workspace { display: none; margin-top: 18px; }
+    .top-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .summary-pill { padding: 5px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.82rem; font-weight: 700; }
+    .sort-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mini-btn { padding: 7px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .mini-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .file-list { display: flex; flex-direction: column; gap: 11px; margin-bottom: 16px; }
+    .pdf-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; background: var(--bg); border: 1.5px solid var(--border); border-radius: 12px; flex-wrap: wrap; transition: border-color 0.2s, opacity 0.2s; }
+    .pdf-card.dragging { opacity: 0.45; border-style: dashed; border-color: var(--accent); }
+    .pdf-card.over { border-color: var(--accent); background: var(--accent-soft); }
+    .card-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+    .order-num { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 0.78rem; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
+    .thumb-wrap { width: 46px; height: 60px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; overflow: hidden; flex-shrink: 0; font-size: 0.7rem; font-weight: 800; color: #e11d48; }
+    .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s; }
+    .pdf-meta { min-width: 0; flex: 1; }
+    .pdf-name { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+    .pdf-sub { font-size: 0.79rem; color: var(--muted); margin-top: 2px; }
+    .card-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .range-input { width: 118px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 0.8rem; outline: none; }
+    .range-input:focus { border-color: var(--accent); }
+    .range-input.bad { border-color: #e11d48; background: #fff1f2; color: #b91c1c; }
+    .ic-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.85rem; font-weight: 700; display: grid; place-items: center; cursor: pointer; }
+    .ic-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .ic-btn.rm:hover { border-color: #e11d48; color: #e11d48; }
+    .panel { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 16px; }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; }
+    .field label { display: block; font-size: 0.79rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.9rem; background: var(--surface); color: var(--text); outline: none; }
+    .prog-wrap { display: none; margin: 14px 0; }
+    .prog-track { width: 100%; height: 9px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
+    .prog-text { font-size: 0.8rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; cursor: pointer; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .result-card { display: none; margin-top: 20px; padding: 16px; border-radius: 14px; background: var(--bg); border: 1.5px solid #16a34a; }
+    .res-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .res-badge { padding: 4px 10px; border-radius: 999px; background: var(--success-bg); color: var(--success-text); font-size: 0.78rem; font-weight: 700; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Merge PDF</h1>
+        <p>Combine multiple PDF files into one document locally in your browser. Reorder, pick custom page ranges, rotate, fit to A4, and add page numbers with zero uploads.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop your PDF files here</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Select 2 or more PDFs • 100% Client-Side • Files never leave your device</p>
+        <span class="drop-btn">Select PDF Files</span>
+        <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple />
+      </div>
+
+      <div class="err-bar" id="errBar"></div>
+
+      <div class="workspace" id="workspace">
+        <div class="top-bar">
+          <span class="summary-pill" id="summaryPill">0 files • 0 output pages</span>
+          <div class="sort-group">
+            <button type="button" class="mini-btn" id="sortAZ">Sort A&rarr;Z</button>
+            <button type="button" class="mini-btn" id="sortZA">Sort Z&rarr;A</button>
+            <button type="button" class="mini-btn" id="sortRev">Reverse</button>
+          </div>
+        </div>
+
+        <div class="file-list" id="fileList"></div>
+
+        <div class="panel">
+          <div class="control-grid">
+            <div class="field">
+              <label for="outName">Output File Name</label>
+              <input type="text" id="outName" value="merged-document.pdf" maxlength="80" />
+            </div>
+            <div class="field">
+              <label for="sizeMode">Page Size Handling</label>
+              <select id="sizeMode">
+                <option value="orig">Keep Original Page Sizes (Fastest)</option>
+                <option value="a4">Standardize All Pages to A4</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="numMode">Auto Page Numbers</label>
+              <select id="numMode">
+                <option value="none">No Page Numbers</option>
+                <option value="center">Bottom Center (1 / N)</option>
+                <option value="right">Bottom Right (Page 1 of N)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="prog-wrap" id="progWrap">
+          <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+          <div class="prog-text" id="progText">Preparing...</div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="mergeBtn">Merge PDF Files</button>
+          <button type="button" class="btn btn-ghost" id="addMoreBtn">+ Add More PDFs</button>
+          <button type="button" class="btn btn-ghost" id="clearBtn">Clear All</button>
+        </div>
+
+        <div class="result-card" id="resultCard">
+          <div class="res-top">
+            <div>
+              <strong id="resTitle" style="font-size:0.96rem;">merged-document.pdf</strong>
+              <div id="resMeta" style="font-size:0.82rem;color:var(--muted);margin-top:2px;">-</div>
+            </div>
+            <span class="res-badge">Merged Successfully</span>
+          </div>
+          <div class="actions">
+            <a class="btn btn-success" id="dlBtn" download="merged-document.pdf">Download Merged PDF</a>
+            <a class="btn btn-ghost" id="previewBtn" target="_blank" rel="noopener">Preview PDF</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How Private Browser-Based PDF Merging Works</h2>
+      <p>Unlike cloud converters that upload your bank statements, exam forms, or contracts to remote servers, Creative North Labs merges every PDF locally inside your browser memory.</p>
+      <ul>
+        <li><strong>Smart Per-File Page Ranges:</strong> Type ranges like <code>1-3, 5</code> directly on any file to merge only the exact pages you need—no separate splitting required.</li>
+        <li><strong>Standardize Mixed Scans to A4:</strong> Automatically scales and centers mixed Letter, receipt, or phone-scanned pages onto clean A4 sheets.</li>
+        <li><strong>Rotate &amp; Auto-Number:</strong> Fix sideways PDFs before merging and stamp crisp page numbers that align accurately even on rotated pages.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const d = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (d) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), errBar = $('errBar'), workspace = $('workspace');
+    const summaryPill = $('summaryPill'), fileList = $('fileList'), outName = $('outName'), sizeMode = $('sizeMode'), numMode = $('numMode');
+    const progWrap = $('progWrap'), progFill = $('progFill'), progText = $('progText');
+    const mergeBtn = $('mergeBtn'), resultCard = $('resultCard'), resTitle = $('resTitle'), resMeta = $('resMeta'), dlBtn = $('dlBtn'), previewBtn = $('previewBtn');
+
+    let items = [], dragIdx = -1, outUrl = null;
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function showErr(msg) { errBar.textContent = msg; errBar.style.display = msg ? 'block' : 'none'; }
+
+    function parseRange(str, max) {
+      const s = (str || '').trim().toLowerCase();
+      if (!s || s === 'all') return Array.from({ length: max }, (_, i) => i);
+      const out = [];
+      for (const part of s.split(',')) {
+        const p = part.trim();
+        if (!p) continue;
+        const single = p.match(/^(\d+)$/);
+        if (single) {
+          const n = parseInt(single[1], 10);
+          if (n < 1 || n > max) return null;
+          out.push(n - 1);
+          continue;
+        }
+        const rng = p.match(/^(\d+)\s*-\s*(\d+)$/);
+        if (rng) {
+          const a = parseInt(rng[1], 10), b = parseInt(rng[2], 10);
+          if (a < 1 || b < 1 || a > max || b > max) return null;
+          const step = a <= b ? 1 : -1;
+          for (let k = a; step > 0 ? k <= b : k >= b; k += step) out.push(k - 1);
+          continue;
+        }
+        return null;
+      }
+      return out.length ? out : null;
+    }
+
+    async function renderThumb(u8Copy) {
+      if (typeof pdfjsLib === 'undefined') return null;
+      try {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const pdf = await pdfjsLib.getDocument({ data: u8Copy }).promise;
+        const page = await pdf.getPage(1);
+        const vp = page.getViewport({ scale: 0.35 });
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(vp.width));
+        c.height = Math.max(1, Math.round(vp.height));
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        const dataUrl = c.toDataURL('image/jpeg', 0.72);
+        pdf.destroy();
+        return dataUrl;
+      } catch { return null; }
+    }
+
+    function updateTotals() {
+      let totalPages = 0, totalBytes = 0, invalid = 0;
+      items.forEach((it) => {
+        totalBytes += it.size;
+        const idx = parseRange(it.range, it.pages);
+        if (idx) totalPages += idx.length; else invalid++;
+      });
+      summaryPill.textContent = invalid
+        ? `${items.length} file(s) • Check invalid page range!`
+        : `${items.length} file(s) • ${totalPages} output pages • ${fmtSize(totalBytes)}`;
+    }
+
+    function renderList() {
+      fileList.innerHTML = '';
+      if (!items.length) {
+        workspace.style.display = 'none';
+        dropZone.style.display = 'block';
+        resultCard.style.display = 'none';
+        return;
+      }
+      items.forEach((it, idx) => {
+        const div = document.createElement('div');
+        div.className = 'pdf-card';
+        div.draggable = true;
+        div.dataset.idx = idx;
+        const valid = parseRange(it.range, it.pages) !== null;
+        div.innerHTML = `
+          <div class="card-left">
+            <span class="order-num">${idx + 1}</span>
+            <div class="thumb-wrap">${it.thumb ? `<img src="${it.thumb}" alt="Page 1" style="transform:rotate(${it.rot}deg);" />` : 'PDF'}</div>
+            <div class="pdf-meta">
+              <div class="pdf-name" title="${esc(it.name)}">${esc(it.name)}</div>
+              <div class="pdf-sub">${it.pages} page(s) &bull; ${fmtSize(it.size)}${it.rot ? ` &bull; Rotated ${it.rot}°` : ''}</div>
+            </div>
+          </div>
+          <div class="card-controls">
+            <input type="text" class="range-input ${valid ? '' : 'bad'}" data-range="${it.id}" value="${esc(it.range)}" placeholder="All (e.g. 1-3, 5)" title="Pages to include (leave blank for all)" />
+            <button type="button" class="ic-btn" data-rot="${it.id}" title="Rotate 90°">↻</button>
+            <button type="button" class="ic-btn" data-up="${idx}" title="Move Up" ${idx === 0 ? 'disabled style="opacity:0.4"' : ''}>↑</button>
+            <button type="button" class="ic-btn" data-dn="${idx}" title="Move Down" ${idx === items.length - 1 ? 'disabled style="opacity:0.4"' : ''}>↓</button>
+            <button type="button" class="ic-btn rm" data-rm="${it.id}" title="Remove">×</button>
+          </div>`;
+        fileList.appendChild(div);
+      });
+      updateTotals();
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    $('addMoreBtn').addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); addFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+
+    async function addFiles(files) {
+      showErr('');
+      if (typeof PDFLib === 'undefined') { showErr('PDF engine is still loading. Please try again in a second.'); return; }
+      const skipped = [];
+      for (const file of Array.from(files)) {
+        if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) continue;
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: false });
+          const item = { id: Math.random().toString(36).slice(2), name: file.name, size: file.size, bytes, pages: doc.getPageCount(), range: '', rot: 0, thumb: null };
+          items.push(item);
+          renderThumb(bytes.slice()).then((t) => { if (t) { item.thumb = t; renderList(); } });
+        } catch {
+          skipped.push(file.name);
+        }
+      }
+      if (skipped.length) showErr(`Skipped password-protected or corrupted PDF(s): ${skipped.join(', ')}`);
+      if (items.length) { dropZone.style.display = 'none'; workspace.style.display = 'block'; resultCard.style.display = 'none'; renderList(); }
+    }
+
+    fileList.addEventListener('input', (e) => {
+      const id = e.target.dataset.range;
+      if (!id) return;
+      const it = items.find((x) => x.id === id);
+      if (!it) return;
+      it.range = e.target.value;
+      e.target.classList.toggle('bad', parseRange(it.range, it.pages) === null);
+      updateTotals();
+    });
+
+    fileList.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t.dataset.rm) { items = items.filter((x) => x.id !== t.dataset.rm); renderList(); return; }
+      if (t.dataset.rot) { const it = items.find((x) => x.id === t.dataset.rot); if (it) { it.rot = (it.rot + 90) % 360; renderList(); } return; }
+      if (t.dataset.up !== undefined) { const i = parseInt(t.dataset.up); if (i > 0) { [items[i - 1], items[i]] = [items[i], items[i - 1]]; renderList(); } return; }
+      if (t.dataset.dn !== undefined) { const i = parseInt(t.dataset.dn); if (i < items.length - 1) { [items[i], items[i + 1]] = [items[i + 1], items[i]]; renderList(); } return; }
+    });
+
+    fileList.addEventListener('dragstart', (e) => {
+      const card = e.target.closest('.pdf-card'); if (!card) return;
+      dragIdx = parseInt(card.dataset.idx); card.classList.add('dragging');
+    });
+    fileList.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      const card = e.target.closest('.pdf-card');
+      document.querySelectorAll('.pdf-card.over').forEach((c) => c.classList.remove('over'));
+      if (card && parseInt(card.dataset.idx) !== dragIdx) card.classList.add('over');
+    });
+    fileList.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const card = e.target.closest('.pdf-card');
+      document.querySelectorAll('.pdf-card.over').forEach((c) => c.classList.remove('over'));
+      if (!card || dragIdx < 0) return;
+      const to = parseInt(card.dataset.idx);
+      if (to !== dragIdx) { const [moved] = items.splice(dragIdx, 1); items.splice(to, 0, moved); renderList(); }
+      dragIdx = -1;
+    });
+    fileList.addEventListener('dragend', () => { dragIdx = -1; document.querySelectorAll('.pdf-card.dragging, .pdf-card.over').forEach((c) => c.classList.remove('dragging', 'over')); });
+
+    $('sortAZ').addEventListener('click', () => { items.sort((a, b) => a.name.localeCompare(b.name)); renderList(); });
+    $('sortZA').addEventListener('click', () => { items.sort((a, b) => b.name.localeCompare(a.name)); renderList(); });
+    $('sortRev').addEventListener('click', () => { items.reverse(); renderList(); });
+    $('clearBtn').addEventListener('click', () => {
+      items = []; showErr('');
+      if (outUrl) { URL.revokeObjectURL(outUrl); outUrl = null; }
+      renderList();
+    });
+
+    mergeBtn.addEventListener('click', async () => {
+      showErr('');
+      if (!items.length) return;
+      const plans = [];
+      for (const it of items) {
+        const indices = parseRange(it.range, it.pages);
+        if (!indices) { showErr(`Invalid page range "${it.range}" in "${it.name}" (max ${it.pages} pages).`); return; }
+        plans.push({ it, indices });
+      }
+
+      mergeBtn.disabled = true; mergeBtn.textContent = 'Merging...';
+      progWrap.style.display = 'block'; resultCard.style.display = 'none';
+      progFill.style.width = '8%'; progText.textContent = 'Initializing merged document...';
+
+      try {
+        const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
+        const merged = await PDFDocument.create();
+        merged.setProducer('Creative North Labs');
+        merged.setCreator('Creative North Labs Merge PDF');
+        const fitA4 = sizeMode.value === 'a4';
+
+        for (let i = 0; i < plans.length; i++) {
+          const { it, indices } = plans[i];
+          progFill.style.width = `${Math.round(((i + 0.4) / plans.length) * 80)}%`;
+          progText.textContent = `Processing ${i + 1}/${plans.length}: ${it.name}`;
+          const src = await PDFDocument.load(it.bytes);
+
+          if (fitA4) {
+            const srcPages = src.getPages();
+            const picked = indices.map((idx) => srcPages[idx]);
+            const embedded = await merged.embedPages(picked);
+            for (let k = 0; k < embedded.length; k++) {
+              const emb = embedded[k];
+              const origRot = picked[k].getRotation().angle || 0;
+              const totalRot = ((origRot + it.rot) % 360 + 360) % 360;
+              const isLand = emb.width > emb.height;
+              const pw = isLand ? 841.89 : 595.28, ph = isLand ? 595.28 : 841.89;
+              const page = merged.addPage([pw, ph]);
+              if (emb.width > 0 && emb.height > 0) {
+                const sc = Math.min((pw - 24) / emb.width, (ph - 24) / emb.height);
+                const dw = emb.width * sc, dh = emb.height * sc;
+                page.drawPage(emb, { x: (pw - dw) / 2, y: (ph - dh) / 2, width: dw, height: dh });
+              }
+              if (totalRot) page.setRotation(degrees(totalRot));
+            }
+          } else {
+            const copied = await merged.copyPages(src, indices);
+            copied.forEach((p) => {
+              if (it.rot) { const cur = p.getRotation().angle || 0; p.setRotation(degrees((cur + it.rot) % 360)); }
+              merged.addPage(p);
+            });
+          }
+        }
+
+        if (numMode.value !== 'none') {
+          progFill.style.width = '88%'; progText.textContent = 'Stamping page numbers...';
+          const font = await merged.embedFont(StandardFonts.Helvetica);
+          const pages = merged.getPages(), total = pages.length;
+          pages.forEach((p, idx) => {
+            const label = numMode.value === 'center' ? `${idx + 1} / ${total}` : `Page ${idx + 1} of ${total}`;
+            const fs = 10, tw = font.widthOfTextAtSize(label, fs), pad = 16;
+            const box = p.getCropBox() || p.getMediaBox();
+            const bx = box.x || 0, by = box.y || 0, w = box.width, h = box.height;
+            const r = ((p.getRotation().angle || 0) % 360 + 360) % 360;
+            const isC = numMode.value === 'center';
+            let x = bx + (w - tw) / 2, y = by + pad;
+            if (r === 0) { x = isC ? bx + (w - tw) / 2 : bx + w - tw - 24; y = by + pad; }
+            else if (r === 90) { x = bx + w - pad; y = isC ? by + (h - tw) / 2 : by + h - tw - 24; }
+            else if (r === 180) { x = isC ? bx + (w + tw) / 2 : bx + tw + 24; y = by + h - pad; }
+            else if (r === 270) { x = bx + pad; y = isC ? by + (h + tw) / 2 : by + tw + 24; }
+            p.drawText(label, { x, y, size: fs, font, color: rgb(0.25, 0.3, 0.38), rotate: degrees(r) });
+          });
+        }
+
+        progFill.style.width = '95%'; progText.textContent = 'Finalizing PDF file...';
+        const pdfBytes = await merged.save();
+        const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+        if (outUrl) URL.revokeObjectURL(outUrl);
+        outUrl = URL.createObjectURL(blob);
+
+        let cleanName = (outName.value.trim() || 'merged-document').replace(/[\\/:*?"<>|]/g, '-');
+        if (!cleanName.toLowerCase().endsWith('.pdf')) cleanName += '.pdf';
+
+        resTitle.textContent = cleanName;
+        resMeta.textContent = `${merged.getPageCount()} pages • ${fmtSize(blob.size)} • Ready to download`;
+        dlBtn.href = outUrl; dlBtn.download = cleanName;
+        previewBtn.href = outUrl;
+        progFill.style.width = '100%'; progText.textContent = 'Done!';
+        resultCard.style.display = 'block';
+        resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        console.error(err);
+        showErr('Could not merge one of the PDF files. Please make sure none of the files are corrupted or restricted.');
+      } finally {
+        mergeBtn.disabled = false; mergeBtn.textContent = 'Merge PDF Files';
+        setTimeout(() => { progWrap.style.display = 'none'; }, 700);
+      }
+    });
+  </script>
+</body>
+</html>

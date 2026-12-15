@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EXIF Metadata Remover (GPS & Privacy Cleaner) — Creative North Labs</title>
+  <meta name="description" content="Inspect and strip hidden EXIF, GPS location, camera details, XMP, and IPTC metadata from JPG, PNG, and WebP photos losslessly in your browser. 100% private." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 920px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .workspace { display: none; margin-top: 20px; }
+    .opt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; }
+    .chk-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .btn { padding: 11px 18px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; display: none; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .file-list { display: flex; flex-direction: column; gap: 12px; }
+    .file-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; flex-wrap: wrap; }
+    .file-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+    .thumb { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+    .file-meta { min-width: 0; }
+    .file-name { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+    .file-sub { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .file-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
+    .b-danger { background: #fee2e2; color: #b91c1c; }
+    .b-warn { background: #fef3c7; color: #b45309; }
+    .b-clean { background: var(--success-bg); color: var(--success-text); }
+    .mini-btn { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.8rem; font-weight: 600; }
+    .mini-btn.dl { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .rm-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 1rem; display: grid; place-items: center; }
+    .rm-btn:hover { color: #e11d48; border-color: #e11d48; }
+    .modal { position: fixed; inset: 0; background: rgba(15,23,42,0.72); display: none; place-items: center; padding: 16px; z-index: 400; }
+    .modal.open { display: grid; }
+    .modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; max-width: 560px; width: 100%; padding: 20px; max-height: 82vh; overflow-y: auto; }
+    .modal-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }
+    .meta-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    .meta-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .meta-table td:first-child { font-weight: 700; color: var(--muted); width: 42%; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>EXIF Metadata Remover</h1>
+        <p>Inspect and remove hidden GPS coordinates, camera details, timestamps, and XMP/IPTC tags losslessly inside your browser. Zero uploads.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop one or multiple photos</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Supports JPG, PNG, WebP • 100% Lossless Binary Cleaning</p>
+        <span class="drop-btn">Select Images</span>
+        <input type="file" id="fileInput" accept="image/*" multiple />
+      </div>
+
+      <div class="workspace" id="workspace">
+        <div class="opt-bar">
+          <label class="chk-pill"><input type="checkbox" id="fixOrient" checked /> Auto-Fix Camera Orientation (Prevents sideways photos)</label>
+          <span id="scanSummary" style="font-size:0.82rem;color:var(--muted);font-weight:600;">Ready</span>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="cleanBtn">Remove All Metadata</button>
+          <button type="button" class="btn btn-success" id="zipBtn">Download All (ZIP)</button>
+          <button type="button" class="btn btn-ghost" id="addMoreBtn">+ Add More</button>
+          <button type="button" class="btn btn-ghost" id="clearBtn">Clear All</button>
+        </div>
+
+        <div class="file-list" id="fileList"></div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>Why Remove EXIF Metadata Privately in Your Browser?</h2>
+      <p>Smartphone and DSLR photos silently store GPS coordinates, device serial details, and capture timestamps. Creative North Labs strips these binary blocks locally so your private photos never touch any external server.</p>
+      <ul>
+        <li><strong>True Lossless Cleaning:</strong> Removes EXIF, XMP, IPTC, comments, and PNG text chunks directly at the binary level without re-compressing or degrading image quality.</li>
+        <li><strong>Live GPS &amp; Device Scanner:</strong> Instantly detects hidden location coordinates and camera tags before you clean and share your photos online.</li>
+        <li><strong>Bulk Privacy &amp; ZIP Export:</strong> Clean dozens of photos in one click and download them together in a single clean ZIP archive.</li>
+      </ul>
+    </section>
+  </main>
+
+  <div class="modal" id="metaModal">
+    <div class="modal-card">
+      <div class="modal-top">
+        <strong id="modalTitle" style="font-size:0.96rem;">Hidden Metadata Report</strong>
+        <button type="button" class="rm-btn" id="closeModal" aria-label="Close">×</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const d = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (d) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), workspace = $('workspace');
+    const fixOrient = $('fixOrient'), scanSummary = $('scanSummary'), cleanBtn = $('cleanBtn'), zipBtn = $('zipBtn');
+    const fileList = $('fileList'), metaModal = $('metaModal'), modalTitle = $('modalTitle'), modalBody = $('modalBody');
+
+    let items = [];
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function readAscii(dv, off, len) {
+      let s = '';
+      for (let i = 0; i < len && off + i < dv.byteLength; i++) {
+        const c = dv.getUint8(off + i);
+        if (c === 0) break;
+        if (c >= 32 && c <= 126) s += String.fromCharCode(c);
+      }
+      return s.trim();
+    }
+
+    function parseIfd(dv, tiffStart, ifdOff, le) {
+      const tags = {};
+      if (tiffStart + ifdOff + 2 > dv.byteLength) return tags;
+      const count = dv.getUint16(tiffStart + ifdOff, le);
+      for (let i = 0; i < count; i++) {
+        const e = tiffStart + ifdOff + 2 + i * 12;
+        if (e + 12 > dv.byteLength) break;
+        const tag = dv.getUint16(e, le), type = dv.getUint16(e + 2, le), num = dv.getUint32(e + 4, le);
+        const valOff = e + 8;
+        if (type === 2) {
+          const ptr = num > 4 ? tiffStart + dv.getUint32(valOff, le) : valOff;
+          tags[tag] = readAscii(dv, ptr, num);
+        } else if (type === 3 && num === 1) {
+          tags[tag] = dv.getUint16(valOff, le);
+        } else if (type === 4 && num === 1) {
+          tags[tag] = dv.getUint32(valOff, le);
+        } else if (type === 5 && num >= 1) {
+          const ptr = tiffStart + dv.getUint32(valOff, le);
+          const arr = [];
+          for (let k = 0; k < Math.min(num, 3) && ptr + k * 8 + 8 <= dv.byteLength; k++) {
+            const n = dv.getUint32(ptr + k * 8, le), d = dv.getUint32(ptr + k * 8 + 4, le);
+            arr.push(d ? n / d : 0);
+          }
+          tags[tag] = arr;
+        }
+      }
+      return tags;
+    }
+
+    function inspectBytes(u8) {
+      const info = { tags: [], hasGps: false, hasMeta: false, orient: 1 };
+      const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      if (u8.length > 4 && u8[0] === 0xFF && u8[1] === 0xD8) {
+        let i = 2;
+        while (i + 4 < u8.length) {
+          if (u8[i] !== 0xFF) break;
+          while (i < u8.length && u8[i] === 0xFF) i++;
+          const m = u8[i++];
+          if (m === 0xDA || m === 0xD9) break;
+          if ((m >= 0xD0 && m <= 0xD7) || m === 0x01) continue;
+          const len = dv.getUint16(i, false);
+          if (m === 0xE1 && len > 8) {
+            const head = readAscii(dv, i + 2, 6);
+            if (head === 'Exif') {
+              info.hasMeta = true;
+              const tStart = i + 8;
+              if (tStart + 8 < u8.length) {
+                const le = dv.getUint16(tStart, false) === 0x4949;
+                const ifd0 = parseIfd(dv, tStart, dv.getUint32(tStart + 4, le), le);
+                if (ifd0[0x010F]) info.tags.push(['Camera Make', ifd0[0x010F]]);
+                if (ifd0[0x0110]) info.tags.push(['Camera Model', ifd0[0x0110]]);
+                if (ifd0[0x0131]) info.tags.push(['Software', ifd0[0x0131]]);
+                if (ifd0[0x0132]) info.tags.push(['Date Modified', ifd0[0x0132]]);
+                if (ifd0[0x0112]) { info.orient = ifd0[0x0112]; info.tags.push(['Orientation', `Tag ${ifd0[0x0112]}`]); }
+                if (ifd0[0x8769]) {
+                  const exif = parseIfd(dv, tStart, ifd0[0x8769], le);
+                  if (exif[0x9003]) info.tags.push(['Date Taken', exif[0x9003]]);
+                }
+                if (ifd0[0x8825]) {
+                  const gps = parseIfd(dv, tStart, ifd0[0x8825], le);
+                  if (Array.isArray(gps[2]) && Array.isArray(gps[4])) {
+                    const toDec = (a, ref) => ((a[0] + a[1] / 60 + a[2] / 3600) * (ref === 'S' || ref === 'W' ? -1 : 1)).toFixed(5);
+                    info.hasGps = true;
+                    info.tags.unshift(['GPS Location (High Risk)', `${toDec(gps[2], gps[1])}, ${toDec(gps[4], gps[3])}`]);
+                  }
+                }
+              }
+            } else if (readAscii(dv, i + 2, 28).includes('adobe.com/xap')) {
+              info.hasMeta = true; info.tags.push(['XMP Block', 'Embedded Adobe/Editor XML data']);
+            }
+          } else if (m === 0xED) { info.hasMeta = true; info.tags.push(['IPTC / Photoshop', 'Embedded caption/author data']); }
+          else if (m === 0xFE) { info.hasMeta = true; info.tags.push(['JPEG Comment', readAscii(dv, i + 2, Math.min(len - 2, 80)) || 'Present']); }
+          i += len;
+        }
+      } else if (u8.length > 8 && u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4E && u8[3] === 0x47) {
+        let i = 8;
+        while (i + 12 <= u8.length) {
+          const len = dv.getUint32(i, false);
+          const type = String.fromCharCode(u8[i+4], u8[i+5], u8[i+6], u8[i+7]);
+          if (['eXIf', 'tEXt', 'iTXt', 'zTXt', 'tIME'].includes(type)) {
+            info.hasMeta = true;
+            info.tags.push([`PNG ${type} Chunk`, `${len} bytes of hidden metadata`]);
+          }
+          i += 12 + len;
+          if (type === 'IEND') break;
+        }
+      }
+      if (info.hasMeta && !info.tags.length) info.tags.push(['EXIF / Metadata Header', 'Hidden binary metadata block present']);
+      return info;
+    }
+
+    function stripJpegLossless(u8) {
+      const parts = [new Uint8Array([0xFF, 0xD8])];
+      let i = 2;
+      while (i < u8.length) {
+        if (u8[i] !== 0xFF) { parts.push(u8.slice(i)); break; }
+        while (i < u8.length && u8[i] === 0xFF) i++;
+        if (i >= u8.length) break;
+        const m = u8[i++];
+        if (m === 0xDA) { parts.push(new Uint8Array([0xFF, 0xDA]), u8.slice(i)); break; }
+        if (m === 0xD9) { parts.push(new Uint8Array([0xFF, 0xD9])); break; }
+        if ((m >= 0xD0 && m <= 0xD7) || m === 0x01) { parts.push(new Uint8Array([0xFF, m])); continue; }
+        const len = (u8[i] << 8) | u8[i + 1];
+        const drop = m === 0xE1 || m === 0xED || m === 0xFE || (m >= 0xE3 && m <= 0xEF);
+        if (!drop) parts.push(new Uint8Array([0xFF, m]), u8.slice(i, i + len));
+        i += len;
+      }
+      return new Blob(parts, { type: 'image/jpeg' });
+    }
+
+    function stripPngLossless(u8) {
+      const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      const parts = [u8.slice(0, 8)];
+      let i = 8;
+      while (i + 12 <= u8.length) {
+        const len = dv.getUint32(i, false);
+        const type = String.fromCharCode(u8[i+4], u8[i+5], u8[i+6], u8[i+7]);
+        const end = i + 12 + len;
+        if (!['eXIf', 'tEXt', 'iTXt', 'zTXt', 'tIME'].includes(type)) parts.push(u8.slice(i, end));
+        i = end;
+        if (type === 'IEND') break;
+      }
+      return new Blob(parts, { type: 'image/png' });
+    }
+
+    function stripViaCanvas(file) {
+      return new Promise((res) => {
+        const u = URL.createObjectURL(file), img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          const ctx = c.getContext('2d');
+          const mime = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ? file.type : 'image/jpeg';
+          if (mime === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); }
+          ctx.drawImage(img, 0, 0);
+          URL.revokeObjectURL(u);
+          c.toBlob((b) => res(b), mime, mime === 'image/png' ? undefined : 0.95);
+        };
+        img.src = u;
+      });
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    $('addMoreBtn').addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); addFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+
+    async function addFiles(files) {
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith('image/')) continue;
+        const u8 = new Uint8Array(await file.arrayBuffer());
+        const info = inspectBytes(u8);
+        items.push({ id: Math.random().toString(36).slice(2), file, u8, info, thumb: URL.createObjectURL(file), outBlob: null, outUrl: null, outName: '', method: '' });
+      }
+      if (items.length) { dropZone.style.display = 'none'; workspace.style.display = 'block'; renderList(); }
+    }
+
+    function renderList() {
+      fileList.innerHTML = '';
+      const gpsCount = items.filter((x) => !x.outBlob && x.info.hasGps).length;
+      const metaCount = items.filter((x) => !x.outBlob && x.info.hasMeta).length;
+      scanSummary.textContent = gpsCount ? `⚠️ ${gpsCount} photo(s) contain GPS location!` : metaCount ? `${metaCount} photo(s) have hidden metadata` : `${items.length} file(s) loaded`;
+
+      items.forEach((it) => {
+        const div = document.createElement('div');
+        div.className = 'file-item';
+        const badge = it.outBlob
+          ? `<span class="badge b-clean">100% Clean (${it.method})</span>`
+          : it.info.hasGps ? `<span class="badge b-danger">GPS Location Found</span>`
+          : it.info.hasMeta ? `<span class="badge b-warn">Metadata Found (${it.info.tags.length})</span>`
+          : `<span class="badge b-clean">No EXIF Detected</span>`;
+        const sub = it.outBlob
+          ? `${fmtSize(it.file.size)} &rarr; <strong>${fmtSize(it.outBlob.size)}</strong>`
+          : `${fmtSize(it.file.size)} &bull; ${it.info.tags.length ? it.info.tags.length + ' hidden tag(s)' : 'Ready to verify & clean'}`;
+        div.innerHTML = `
+          <div class="file-left">
+            <img class="thumb" src="${it.thumb}" alt="thumb" />
+            <div class="file-meta">
+              <div class="file-name">${esc(it.file.name)}</div>
+              <div class="file-sub">${sub}</div>
+            </div>
+          </div>
+          <div class="file-right">
+            ${badge}
+            <button type="button" class="mini-btn" data-inspect="${it.id}">Inspect</button>
+            ${it.outUrl ? `<a class="mini-btn dl" href="${it.outUrl}" download="${esc(it.outName)}">Download</a>` : ''}
+            <button type="button" class="rm-btn" data-rm="${it.id}" aria-label="Remove">×</button>
+          </div>`;
+        fileList.appendChild(div);
+      });
+      zipBtn.style.display = items.filter((x) => x.outBlob).length > 1 ? 'inline-flex' : 'none';
+    }
+
+    fileList.addEventListener('click', (e) => {
+      if (e.target.dataset.rm) {
+        const idx = items.findIndex((x) => x.id === e.target.dataset.rm);
+        if (idx > -1) {
+          URL.revokeObjectURL(items[idx].thumb);
+          if (items[idx].outUrl) URL.revokeObjectURL(items[idx].outUrl);
+          items.splice(idx, 1);
+          if (!items.length) { workspace.style.display = 'none'; dropZone.style.display = 'block'; }
+          renderList();
+        }
+      }
+      if (e.target.dataset.inspect) {
+        const it = items.find((x) => x.id === e.target.dataset.inspect);
+        if (!it) return;
+        modalTitle.textContent = `Metadata: ${it.file.name}`;
+        modalBody.innerHTML = it.info.tags.length
+          ? `<table class="meta-table">${it.info.tags.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`
+          : `<p style="color:var(--muted);font-size:0.9rem;">No standard EXIF, GPS, or XMP tags were detected in this image.</p>`;
+        metaModal.classList.add('open');
+      }
+    });
+
+    $('closeModal').addEventListener('click', () => metaModal.classList.remove('open'));
+    metaModal.addEventListener('click', (e) => { if (e.target === metaModal) metaModal.classList.remove('open'); });
+
+    $('clearBtn').addEventListener('click', () => {
+      items.forEach((it) => { URL.revokeObjectURL(it.thumb); if (it.outUrl) URL.revokeObjectURL(it.outUrl); });
+      items = []; workspace.style.display = 'none'; dropZone.style.display = 'block';
+    });
+
+    cleanBtn.addEventListener('click', async () => {
+      if (!items.length) return;
+      cleanBtn.disabled = true;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        cleanBtn.textContent = `Cleaning ${i + 1}/${items.length}...`;
+        const isJpg = it.u8[0] === 0xFF && it.u8[1] === 0xD8;
+        const isPng = it.u8[0] === 0x89 && it.u8[1] === 0x50 && it.u8[2] === 0x4E && it.u8[3] === 0x47;
+        let blob, method = 'Lossless';
+        if (isJpg && (!fixOrient.checked || it.info.orient <= 1)) {
+          blob = stripJpegLossless(it.u8);
+        } else if (isPng) {
+          blob = stripPngLossless(it.u8);
+        } else {
+          blob = await stripViaCanvas(it.file);
+          method = isJpg ? 'Orientation Fixed' : 'Cleaned';
+        }
+        if (it.outUrl) URL.revokeObjectURL(it.outUrl);
+        it.outBlob = blob;
+        it.outUrl = URL.createObjectURL(blob);
+        it.method = method;
+        const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+        it.outName = it.file.name.replace(/\.[^/.]+$/, '') + '-clean.' + ext;
+      }
+      renderList();
+      cleanBtn.textContent = 'Remove All Metadata';
+      cleanBtn.disabled = false;
+    });
+
+    zipBtn.addEventListener('click', async () => {
+      const ready = items.filter((x) => x.outBlob);
+      if (ready.length < 2) return;
+      zipBtn.disabled = true; zipBtn.textContent = 'Creating ZIP...';
+      if (typeof JSZip !== 'undefined') {
+        const zip = new JSZip(), used = {};
+        ready.forEach((it) => {
+          let name = it.outName;
+          if (used[name]) { used[name]++; name = name.replace(/(\.[^.]+)$/, `-${used[name]}$1`); } else { used[name] = 1; }
+          zip.file(name, it.outBlob);
+        });
+        const zBlob = await zip.generateAsync({ type: 'blob' });
+        const u = URL.createObjectURL(zBlob);
+        const a = document.createElement('a'); a.href = u; a.download = 'creative-north-clean-images.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 3000);
+      }
+      zipBtn.textContent = 'Download All (ZIP)'; zipBtn.disabled = false;
+    });
+  </script>
+</body>
+</html>

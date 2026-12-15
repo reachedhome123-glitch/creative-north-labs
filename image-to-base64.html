@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image to Base64 Converter & Decoder — Creative North Labs</title>
+  <meta name="description" content="Convert images to Base64 Data URI, HTML, CSS, or JSON—or decode Base64 strings back into downloadable images locally in your browser. 100% private." />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .tool-main { max-width: 920px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .mode-tabs { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 18px; }
+    .mode-btn { padding: 9px 16px; border-radius: 9px; border: none; background: transparent; color: var(--muted); font-size: 0.86rem; font-weight: 700; transition: all 0.2s; }
+    .mode-btn.active { background: var(--accent); color: #fff; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 36px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .workspace { display: none; margin-top: 18px; }
+    .preview-strip { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .prev-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+    .prev-thumb { width: 56px; height: 56px; border-radius: 8px; object-fit: contain; border: 1px solid var(--border); background: var(--surface-2); flex-shrink: 0; }
+    .prev-name { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+    .prev-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .panel { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; }
+    .field label { display: block; font-size: 0.79rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.9rem; background: var(--surface); color: var(--text); outline: none; }
+    .fmt-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .fmt-pill { padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.8rem; font-weight: 600; }
+    .fmt-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .code-area { width: 100%; min-height: 170px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; line-height: 1.5; resize: vertical; outline: none; word-break: break-all; }
+    .code-area:focus { border-color: var(--accent); }
+    .stats-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 10px 0 14px; font-size: 0.82rem; color: var(--muted); }
+    .stat-pill { padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.76rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn { padding: 11px 18px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; }
+    .btn:hover { opacity: 0.92; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .decode-result { display: none; margin-top: 18px; padding: 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; text-align: center; }
+    .decode-result img { max-width: 100%; max-height: 340px; border-radius: 8px; border: 1px solid var(--border); margin: 10px auto; display: block; }
+    .err-msg { display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-size: 0.85rem; font-weight: 600; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Image to Base64 Converter &amp; Decoder</h1>
+        <p>Encode images into ready-to-use Data URIs, HTML, CSS, or JSON—or decode Base64 strings back into images locally in your browser.</p>
+      </div>
+
+      <div class="mode-tabs">
+        <button type="button" class="mode-btn active" id="tabEncode">Image &rarr; Base64</button>
+        <button type="button" class="mode-btn" id="tabDecode">Base64 &rarr; Image</button>
+      </div>
+
+      <div id="encodePane">
+        <div class="drop-zone" id="dropZone">
+          <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop your image here</p>
+          <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Supports PNG, JPG, WebP, SVG, GIF, ICO • Zero uploads</p>
+          <span class="drop-btn">Choose Image</span>
+          <input type="file" id="fileInput" accept="image/*" />
+        </div>
+
+        <div class="workspace" id="workspace">
+          <div class="preview-strip">
+            <div class="prev-left">
+              <img class="prev-thumb" id="prevThumb" alt="Preview" />
+              <div style="min-width:0;">
+                <div class="prev-name" id="prevName">-</div>
+                <div class="prev-sub" id="prevSub">-</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-ghost" id="newImgBtn" style="padding:8px 14px;font-size:0.84rem;">Change Image</button>
+          </div>
+
+          <div class="panel">
+            <div class="control-grid">
+              <div class="field">
+                <label for="optMode">Optimize Before Encoding</label>
+                <select id="optMode">
+                  <option value="orig">Keep Original (Exact File)</option>
+                  <option value="image/webp">Convert to WebP (Smallest Base64)</option>
+                  <option value="image/jpeg">Convert to JPG</option>
+                  <option value="image/png">Convert to PNG</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="maxW">Max Width px (Optional)</label>
+                <input type="number" id="maxW" placeholder="Keep original" min="16" max="4096" />
+              </div>
+              <div class="field">
+                <label for="optQ">Quality: <span id="optQVal">85</span>%</label>
+                <input type="range" id="optQ" min="20" max="100" value="85" />
+              </div>
+            </div>
+          </div>
+
+          <div class="fmt-pills" id="fmtPills">
+            <button type="button" class="fmt-pill active" data-fmt="uri">Data URI</button>
+            <button type="button" class="fmt-pill" data-fmt="raw">Raw Base64</button>
+            <button type="button" class="fmt-pill" data-fmt="html">HTML &lt;img&gt;</button>
+            <button type="button" class="fmt-pill" data-fmt="css">CSS Background</button>
+            <button type="button" class="fmt-pill" data-fmt="json">JSON</button>
+          </div>
+
+          <textarea class="code-area" id="outputCode" readonly spellcheck="false"></textarea>
+
+          <div class="stats-row">
+            <span id="codeStats">-</span>
+            <span class="stat-pill" id="overheadPill">Base64 Ready</span>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn btn-primary" id="copyBtn">Copy Code</button>
+            <button type="button" class="btn btn-success" id="dlTxtBtn">Download .txt</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="decodePane" style="display:none;">
+        <div class="field" style="margin-bottom:12px;">
+          <label for="decodeInput">Paste Base64 String or Data URI</label>
+          <textarea class="code-area" id="decodeInput" placeholder="Paste data:image/png;base64,iVBORw0KGgo... or raw Base64 string here" spellcheck="false"></textarea>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="decodeBtn">Decode to Image</button>
+          <button type="button" class="btn btn-ghost" id="clearDecBtn">Clear</button>
+        </div>
+        <div class="err-msg" id="decErr">Invalid Base64 image string. Please check your input and try again.</div>
+        <div class="decode-result" id="decResult">
+          <div style="font-size:0.86rem;color:var(--muted);" id="decMeta">-</div>
+          <img id="decImg" alt="Decoded Image" />
+          <a class="btn btn-success" id="dlDecBtn" download="decoded-image.png">Download Image</a>
+        </div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>Developer-Ready Base64 Encoding &amp; Decoding</h2>
+      <p>Inline small icons, logos, and assets directly inside HTML, CSS, or JSON payloads without extra HTTP requests—processed 100% locally in your browser.</p>
+      <ul>
+        <li><strong>Instant Code Snippets:</strong> Switch between Data URI, Raw Base64, HTML <code>&lt;img&gt;</code>, CSS <code>background-image</code>, and JSON in one click.</li>
+        <li><strong>Built-in WebP Optimization:</strong> Shrink image dimensions or switch to WebP before encoding to cut Base64 string length dramatically.</li>
+        <li><strong>Two-Way Base64 Decoder:</strong> Paste any Base64 string or Data URI to inspect its dimensions and download it back as an image file.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const d = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (d) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), workspace = $('workspace');
+    const prevThumb = $('prevThumb'), prevName = $('prevName'), prevSub = $('prevSub');
+    const optMode = $('optMode'), maxW = $('maxW'), optQ = $('optQ'), optQVal = $('optQVal');
+    const outputCode = $('outputCode'), codeStats = $('codeStats'), overheadPill = $('overheadPill'), copyBtn = $('copyBtn');
+    const decodeInput = $('decodeInput'), decErr = $('decErr'), decResult = $('decResult'), decImg = $('decImg'), decMeta = $('decMeta'), dlDecBtn = $('dlDecBtn');
+
+    let curFile = null, origDataUrl = '', curDataUrl = '', curMime = '', curW = 0, curH = 0, curFormat = 'uri', fullCode = '', decBlobUrl = null;
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+
+    $('tabEncode').addEventListener('click', () => {
+      $('tabEncode').classList.add('active'); $('tabDecode').classList.remove('active');
+      $('encodePane').style.display = 'block'; $('decodePane').style.display = 'none';
+    });
+    $('tabDecode').addEventListener('click', () => {
+      $('tabDecode').classList.add('active'); $('tabEncode').classList.remove('active');
+      $('decodePane').style.display = 'block'; $('encodePane').style.display = 'none';
+    });
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    $('newImgBtn').addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+    fileInput.addEventListener('change', (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); fileInput.value = ''; });
+
+    function loadFile(file) {
+      if (!file.type.startsWith('image/')) { alert('Please select a valid image file.'); return; }
+      curFile = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        origDataUrl = e.target.result;
+        const img = new Image();
+        img.onload = () => {
+          curW = img.naturalWidth || img.width; curH = img.naturalHeight || img.height;
+          prevName.textContent = file.name;
+          dropZone.style.display = 'none';
+          workspace.style.display = 'block';
+          rebuildEncoding();
+        };
+        img.src = origDataUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function rebuildEncoding() {
+      if (!curFile || !origDataUrl) return;
+      const mode = optMode.value, mw = parseInt(maxW.value) || 0, q = parseInt(optQ.value) / 100;
+      optQ.disabled = mode === 'orig' || mode === 'image/png';
+      optQVal.textContent = optQ.disabled ? 'Auto' : optQ.value;
+
+      if (mode === 'orig' && !mw) {
+        curDataUrl = origDataUrl;
+        curMime = curFile.type || 'image/png';
+        prevThumb.src = curDataUrl;
+        prevSub.textContent = `${curW}×${curH} px • Original: ${fmtSize(curFile.size)} (${curMime})`;
+        renderOutput();
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (mw && w > mw) { h = Math.max(1, Math.round((mw / w) * h)); w = mw; }
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        const targetMime = mode === 'orig' ? (['image/jpeg','image/png','image/webp'].includes(curFile.type) ? curFile.type : 'image/png') : mode;
+        if (targetMime === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+        ctx.drawImage(img, 0, 0, w, h);
+        curDataUrl = c.toDataURL(targetMime, targetMime === 'image/png' ? undefined : q);
+        curMime = targetMime; curW = w; curH = h;
+        prevThumb.src = curDataUrl;
+        prevSub.textContent = `${w}×${h} px • Original: ${fmtSize(curFile.size)} • Output: ${targetMime}`;
+        renderOutput();
+      };
+      img.src = origDataUrl;
+    }
+
+    function renderOutput() {
+      const raw = curDataUrl.includes(',') ? curDataUrl.split(',')[1] : curDataUrl;
+      const safeAlt = (curFile ? curFile.name.replace(/\.[^/.]+$/, '') : 'image').replace(/"/g, '&quot;');
+      if (curFormat === 'uri') fullCode = curDataUrl;
+      else if (curFormat === 'raw') fullCode = raw;
+      else if (curFormat === 'html') fullCode = `<img src="${curDataUrl}" alt="${safeAlt}" width="${curW}" height="${curH}" />`;
+      else if (curFormat === 'css') fullCode = `background-image: url("${curDataUrl}");`;
+      else fullCode = JSON.stringify({ name: curFile.name, mimeType: curMime, width: curW, height: curH, base64: raw }, null, 2);
+
+      outputCode.value = fullCode.length > 10000
+        ? fullCode.slice(0, 10000) + `\n\n... [Preview truncated at 10,000 chars for fast mobile performance — Copy & Download include all ${fullCode.length.toLocaleString()} chars]`
+        : fullCode;
+
+      const bytes = new Blob([fullCode]).size;
+      codeStats.textContent = `${fullCode.length.toLocaleString()} characters • Code Size: ${fmtSize(bytes)}`;
+      overheadPill.textContent = curFile ? `Base64 Size: ${fmtSize(bytes)}` : 'Ready';
+    }
+
+    [optMode, maxW, optQ].forEach((el) => el.addEventListener('input', rebuildEncoding));
+    $('fmtPills').addEventListener('click', (e) => {
+      const f = e.target.dataset.fmt; if (!f) return;
+      curFormat = f;
+      document.querySelectorAll('.fmt-pill').forEach((b) => b.classList.toggle('active', b.dataset.fmt === f));
+      renderOutput();
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      if (!fullCode) return;
+      try { await navigator.clipboard.writeText(fullCode); }
+      catch {
+        const t = document.createElement('textarea'); t.value = fullCode; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+      }
+      copyBtn.textContent = 'Copied! ✓';
+      setTimeout(() => { copyBtn.textContent = 'Copy Code'; }, 1800);
+    });
+
+    $('dlTxtBtn').addEventListener('click', () => {
+      if (!fullCode) return;
+      const b = new Blob([fullCode], { type: 'text/plain;charset=utf-8' });
+      const u = URL.createObjectURL(b);
+      const a = document.createElement('a');
+      a.href = u; a.download = (curFile ? curFile.name.replace(/\.[^/.]+$/, '') : 'image') + '-base64.txt';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 3000);
+    });
+
+    $('decodeBtn').addEventListener('click', () => {
+      decErr.style.display = 'none'; decResult.style.display = 'none';
+      let val = decodeInput.value.trim();
+      if (!val) { decErr.style.display = 'block'; return; }
+      let mime = 'image/png', b64 = val;
+      const m = val.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
+      if (m) { mime = m[1]; b64 = m[2].replace(/\s+/g, ''); }
+      else {
+        b64 = val.replace(/\s+/g, '');
+        if (b64.startsWith('/9j/')) mime = 'image/jpeg';
+        else if (b64.startsWith('UklGR')) mime = 'image/webp';
+        else if (b64.startsWith('R0lGOD')) mime = 'image/gif';
+        else if (b64.startsWith('PHN2Zy')) mime = 'image/svg+xml';
+      }
+      try {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const blob = new Blob([u8], { type: mime });
+        if (decBlobUrl) URL.revokeObjectURL(decBlobUrl);
+        decBlobUrl = URL.createObjectURL(blob);
+        decImg.onload = () => {
+          const ext = mime.split('/')[1].replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+          decMeta.textContent = `${decImg.naturalWidth}×${decImg.naturalHeight} px • ${fmtSize(blob.size)} (${ext.toUpperCase()})`;
+          dlDecBtn.href = decBlobUrl; dlDecBtn.download = `decoded-image.${ext}`;
+          decResult.style.display = 'block';
+        };
+        decImg.onerror = () => { decErr.style.display = 'block'; };
+        decImg.src = decBlobUrl;
+      } catch { decErr.style.display = 'block'; }
+    });
+
+    $('clearDecBtn').addEventListener('click', () => { decodeInput.value = ''; decErr.style.display = 'none'; decResult.style.display = 'none'; });
+  </script>
+</body>
+</html>

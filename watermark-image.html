@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Watermark Image (Text, Logo & Tiled Pattern) — Creative North Labs</title>
+  <meta name="description" content="Add custom text or transparent logo watermarks to images in bulk. Supports 9-point placement, diagonal anti-theft tiling, KYC stamps, and ZIP export. 100% private." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 940px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .workspace { display: none; margin-top: 16px; }
+    .stage-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 0.84rem; color: var(--muted); }
+    .dim-pill { padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.8rem; }
+    .stage { min-height: 270px; max-height: 55vh; display: flex; align-items: center; justify-content: center; padding: 14px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background-image: linear-gradient(45deg, var(--surface-2) 25%, transparent 25%), linear-gradient(-45deg, var(--surface-2) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--surface-2) 75%), linear-gradient(-45deg, transparent 75%, var(--surface-2) 75%); background-size: 18px 18px; background-position: 0 0, 0 9px, 9px -9px, -9px 0; }
+    .stage canvas { max-width: 100%; max-height: 50vh; border-radius: 6px; box-shadow: 0 6px 22px rgba(0,0,0,0.16); display: block; }
+    .bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0; }
+    .seg-group { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; }
+    .seg-btn { padding: 7px 14px; border-radius: 8px; border: none; background: transparent; color: var(--muted); font-size: 0.82rem; font-weight: 700; }
+    .seg-btn.active { background: var(--accent); color: #fff; }
+    .presets { display: flex; flex-wrap: wrap; gap: 7px; }
+    .preset-btn { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.78rem; font-weight: 600; }
+    .preset-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .panel { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; }
+    .field label { display: block; font-size: 0.79rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.9rem; background: var(--surface); color: var(--text); outline: none; }
+    .field input[type="color"] { height: 40px; padding: 3px; cursor: pointer; }
+    .field input:disabled { opacity: 0.5; cursor: not-allowed; }
+    .chk-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .chk-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .pos-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 12px; }
+    .pos-grid { display: grid; grid-template-columns: repeat(3, 36px); gap: 5px; }
+    .pos-dot { height: 34px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 0.85rem; font-weight: 700; display: grid; place-items: center; }
+    .pos-dot.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .logo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .btn { padding: 11px 19px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .queue { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+    .q-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--bg); border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; }
+    .q-item.active { border-color: var(--accent); background: var(--accent-soft); }
+    .q-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .q-thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+    .q-name { font-weight: 700; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
+    .q-sub { font-size: 0.78rem; color: var(--muted); }
+    .rm-btn { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); display: grid; place-items: center; }
+    .rm-btn:hover { color: #e11d48; border-color: #e11d48; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Watermark Image</h1>
+        <p>Protect photos and documents with custom text, transparent PNG logos, or diagonal anti-theft tiles locally in your browser. 100% private.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop one or multiple images</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Supports bulk JPG, PNG, WebP • Zero server upload</p>
+        <span class="drop-btn">Select Images</span>
+        <input type="file" id="fileInput" accept="image/*" multiple />
+      </div>
+
+      <div class="workspace" id="workspace">
+        <div class="stage-top">
+          <span id="activeName" style="font-weight:600;">Preview</span>
+          <span class="dim-pill" id="liveDims">0 × 0 px</span>
+        </div>
+
+        <div class="stage"><canvas id="previewCanvas"></canvas></div>
+
+        <div class="bar-row">
+          <div class="seg-group">
+            <button type="button" class="seg-btn active" id="modeTextBtn">Text Watermark</button>
+            <button type="button" class="seg-btn" id="modeLogoBtn">Logo / Image</button>
+          </div>
+          <div class="presets">
+            <button type="button" class="preset-btn" data-pre="corner">© Brand Corner</button>
+            <button type="button" class="preset-btn" data-pre="tile">Anti-Theft Tile</button>
+            <button type="button" class="preset-btn" data-pre="kyc">KYC / Doc Stamp</button>
+            <button type="button" class="preset-btn" data-pre="center">Center Stamp</button>
+          </div>
+        </div>
+
+        <div class="panel" id="textControls">
+          <div class="control-grid">
+            <div class="field" style="grid-column: span 2;"><label for="wmText">Watermark Text</label><input type="text" id="wmText" value="© Creative North Labs" maxlength="80" /></div>
+            <div class="field">
+              <label for="wmFont">Font Style</label>
+              <select id="wmFont">
+                <option value="Arial, sans-serif">Modern Sans</option>
+                <option value="Georgia, serif">Classic Serif</option>
+                <option value="'Courier New', monospace">Typewriter Mono</option>
+                <option value="'Trebuchet MS', sans-serif">Clean Rounded</option>
+              </select>
+            </div>
+            <div class="field"><label for="wmColor">Text Color</label><input type="color" id="wmColor" value="#ffffff" /></div>
+          </div>
+          <div class="chk-row">
+            <label class="chk-pill"><input type="checkbox" id="wmBold" checked /> Bold Text</label>
+            <label class="chk-pill"><input type="checkbox" id="wmShadow" checked /> Smart Contrast Shadow</label>
+          </div>
+        </div>
+
+        <div class="panel" id="logoControls" style="display:none;">
+          <div class="logo-row">
+            <button type="button" class="btn btn-primary" id="logoPickBtn" style="padding:9px 16px;font-size:0.86rem;">Upload Logo (PNG/WebP/SVG)</button>
+            <input type="file" id="logoInput" accept="image/*" style="display:none;" />
+            <span id="logoStatus" style="font-size:0.86rem;color:var(--muted);">No logo selected yet. Choose a transparent PNG for best results.</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="bar-row" style="margin:0 0 12px;">
+            <strong style="font-size:0.86rem;">Placement &amp; Appearance</strong>
+            <div class="seg-group">
+              <button type="button" class="seg-btn active" id="layoutSingleBtn">Single Position</button>
+              <button type="button" class="seg-btn" id="layoutTileBtn">Tiled Pattern</button>
+            </div>
+          </div>
+
+          <div class="control-grid">
+            <div class="field"><label for="sizeSlider">Size: <span id="sizeVal">6</span>%</label><input type="range" id="sizeSlider" min="2" max="20" value="6" /></div>
+            <div class="field"><label for="opacitySlider">Opacity: <span id="opacityVal">75</span>%</label><input type="range" id="opacitySlider" min="5" max="100" value="75" /></div>
+            <div class="field"><label for="angleSlider">Rotation: <span id="angleVal">0</span>°</label><input type="range" id="angleSlider" min="-180" max="180" value="0" /></div>
+            <div class="field" id="marginField"><label for="marginSlider">Edge Margin: <span id="marginVal">4</span>%</label><input type="range" id="marginSlider" min="0" max="20" value="4" /></div>
+            <div class="field" id="gapField" style="display:none;"><label for="gapSlider">Tile Spacing: <span id="gapVal">14</span>%</label><input type="range" id="gapSlider" min="4" max="35" value="14" /></div>
+          </div>
+
+          <div class="pos-wrap" id="posBox">
+            <div>
+              <div style="font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:6px;">9-Point Position Anchor</div>
+              <div class="pos-grid" id="posGrid">
+                <button type="button" class="pos-dot" data-pos="tl">↖</button>
+                <button type="button" class="pos-dot" data-pos="tc">↑</button>
+                <button type="button" class="pos-dot" data-pos="tr">↗</button>
+                <button type="button" class="pos-dot" data-pos="ml">←</button>
+                <button type="button" class="pos-dot" data-pos="mc">•</button>
+                <button type="button" class="pos-dot" data-pos="mr">→</button>
+                <button type="button" class="pos-dot" data-pos="bl">↙</button>
+                <button type="button" class="pos-dot" data-pos="bc">↓</button>
+                <button type="button" class="pos-dot active" data-pos="br">↘</button>
+              </div>
+            </div>
+            <div class="control-grid" style="flex:1;min-width:210px;">
+              <div class="field">
+                <label for="formatSelect">Output Format</label>
+                <select id="formatSelect">
+                  <option value="auto">Keep Original Format</option>
+                  <option value="image/jpeg">JPG</option>
+                  <option value="image/png">PNG (Lossless)</option>
+                  <option value="image/webp">WebP (Smallest)</option>
+                </select>
+              </div>
+              <div class="field"><label for="qualityInput">Quality: <span id="qualityVal">92</span>%</label><input type="range" id="qualityInput" min="30" max="100" value="92" /></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-success" id="dlBtn">Download Watermarked Image</button>
+          <button type="button" class="btn btn-primary" id="dlZipBtn" style="display:none;">Download All (ZIP)</button>
+          <button type="button" class="btn btn-ghost" id="addMoreBtn">+ Add More</button>
+          <button type="button" class="btn btn-ghost" id="clearBtn">Clear All</button>
+        </div>
+
+        <div class="queue" id="queueList"></div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How Private Bulk Watermarking Works</h2>
+      <p>Your photos, brand logos, and sensitive ID documents are watermarked entirely inside your browser using HTML5 Canvas—zero files ever reach a server.</p>
+      <ul>
+        <li><strong>Proportional Auto-Sizing:</strong> Watermarks scale automatically to each image's resolution, keeping bulk batches consistent across thumbnails and 4K photos.</li>
+        <li><strong>Diagonal Anti-Theft &amp; KYC Stamps:</strong> Cover documents or portfolio images with staggered diagonal text in one click to prevent unauthorized reuse.</li>
+        <li><strong>Logo &amp; Bulk ZIP Export:</strong> Stamp your transparent PNG brand mark across dozens of product photos and download everything inside one ZIP archive.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const d = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (d) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), workspace = $('workspace');
+    const previewCanvas = $('previewCanvas'), activeName = $('activeName'), liveDims = $('liveDims');
+    const wmText = $('wmText'), wmFont = $('wmFont'), wmColor = $('wmColor'), wmBold = $('wmBold'), wmShadow = $('wmShadow');
+    const logoInput = $('logoInput'), logoStatus = $('logoStatus');
+    const sizeSlider = $('sizeSlider'), sizeVal = $('sizeVal'), opacitySlider = $('opacitySlider'), opacityVal = $('opacityVal');
+    const angleSlider = $('angleSlider'), angleVal = $('angleVal'), marginSlider = $('marginSlider'), marginVal = $('marginVal');
+    const gapSlider = $('gapSlider'), gapVal = $('gapVal'), formatSelect = $('formatSelect'), qualityInput = $('qualityInput'), qualityVal = $('qualityVal');
+    const dlBtn = $('dlBtn'), dlZipBtn = $('dlZipBtn'), queueList = $('queueList');
+
+    let items = [], activeIdx = 0, mode = 'text', layout = 'single', pos = 'br';
+    let logoImg = null, logoUrl = null, textSize = 6, logoSize = 22;
+
+    const esc = (s) => s.replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const loadImg = (u) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
+    const toBlob = (c, fmt, q) => new Promise((res) => c.toBlob((b) => res(b), fmt, q));
+
+    function getMime(it) {
+      if (formatSelect.value !== 'auto') return formatSelect.value;
+      return ['image/jpeg', 'image/png', 'image/webp'].includes(it.file.type) ? it.file.type : 'image/png';
+    }
+
+    function setMode(m) {
+      mode = m;
+      $('modeTextBtn').classList.toggle('active', m === 'text');
+      $('modeLogoBtn').classList.toggle('active', m === 'logo');
+      $('textControls').style.display = m === 'text' ? 'block' : 'none';
+      $('logoControls').style.display = m === 'logo' ? 'block' : 'none';
+      sizeSlider.min = m === 'text' ? 2 : 5;
+      sizeSlider.max = m === 'text' ? 20 : 70;
+      sizeSlider.value = m === 'text' ? textSize : logoSize;
+      sizeVal.textContent = sizeSlider.value;
+      drawPreview();
+    }
+
+    function setLayout(l) {
+      layout = l;
+      $('layoutSingleBtn').classList.toggle('active', l === 'single');
+      $('layoutTileBtn').classList.toggle('active', l === 'tile');
+      $('marginField').style.display = l === 'single' ? 'block' : 'none';
+      $('gapField').style.display = l === 'tile' ? 'block' : 'none';
+      $('posGrid').parentElement.style.display = l === 'single' ? 'block' : 'none';
+      drawPreview();
+    }
+
+    function drawWatermark(ctx, cw, ch) {
+      const alpha = (parseInt(opacitySlider.value) || 75) / 100;
+      const angle = parseInt(angleSlider.value) || 0;
+      const base = Math.min(cw, ch);
+      const sz = parseInt(sizeSlider.value) || 6;
+
+      let ew = 0, eh = 0, fontSize = 20, txt = wmText.value.trim();
+      if (mode === 'text') {
+        if (!txt) return;
+        fontSize = Math.max(10, Math.round((base * sz) / 100));
+        ctx.font = `${wmBold.checked ? '800 ' : '600 '}${fontSize}px ${wmFont.value}`;
+        ew = ctx.measureText(txt).width;
+        eh = fontSize;
+      } else {
+        if (!logoImg) return;
+        ew = Math.max(18, Math.round((cw * sz) / 100));
+        eh = Math.max(18, Math.round(ew * (logoImg.naturalHeight / logoImg.naturalWidth)));
+      }
+
+      const hex = wmColor.value || '#ffffff';
+      const lum = parseInt(hex.slice(1,3),16)*0.299 + parseInt(hex.slice(3,5),16)*0.587 + parseInt(hex.slice(5,7),16)*0.114;
+
+      const paintAt = (x, y, rot) => {
+        ctx.save();
+        ctx.translate(x, y);
+        if (rot) ctx.rotate(rot * Math.PI / 180);
+        if (mode === 'text') {
+          ctx.font = `${wmBold.checked ? '800 ' : '600 '}${fontSize}px ${wmFont.value}`;
+          ctx.fillStyle = hex;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (wmShadow.checked) {
+            ctx.shadowColor = lum < 90 ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.65)';
+            ctx.shadowBlur = Math.max(3, fontSize * 0.14);
+            ctx.shadowOffsetX = Math.max(1, fontSize * 0.04);
+            ctx.shadowOffsetY = Math.max(1, fontSize * 0.04);
+          }
+          ctx.fillText(txt, 0, 0);
+        } else {
+          ctx.drawImage(logoImg, -ew / 2, -eh / 2, ew, eh);
+        }
+        ctx.restore();
+      };
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (layout === 'single') {
+        const m = Math.round(base * ((parseInt(marginSlider.value) || 0) / 100));
+        const rad = Math.abs(angle) * Math.PI / 180;
+        const bw = ew * Math.abs(Math.cos(rad)) + eh * Math.abs(Math.sin(rad));
+        const bh = ew * Math.abs(Math.sin(rad)) + eh * Math.abs(Math.cos(rad));
+        const px = pos[1] === 'l' ? m + bw / 2 : pos[1] === 'r' ? cw - m - bw / 2 : cw / 2;
+        const py = pos[0] === 't' ? m + bh / 2 : pos[0] === 'b' ? ch - m - bh / 2 : ch / 2;
+        paintAt(px, py, angle);
+      } else {
+        const diag = Math.hypot(cw, ch);
+        const gap = Math.round(base * ((parseInt(gapSlider.value) || 12) / 100));
+        const stepX = Math.max(ew + gap, diag / 20, 36);
+        const stepY = Math.max(eh + gap, diag / 20, 36);
+        ctx.translate(cw / 2, ch / 2);
+        ctx.rotate(angle * Math.PI / 180);
+        let row = 0;
+        for (let y = -diag; y <= diag; y += stepY) {
+          const shift = (row++ % 2) * (stepX / 2);
+          for (let x = -diag - stepX; x <= diag + stepX; x += stepX) paintAt(x + shift, y, 0);
+        }
+      }
+      ctx.restore();
+    }
+
+    function renderItem(it, targetCanvas, maxDim = 0) {
+      const s = maxDim && Math.max(it.w, it.h) > maxDim ? maxDim / Math.max(it.w, it.h) : 1;
+      const cw = Math.max(1, Math.round(it.w * s)), ch = Math.max(1, Math.round(it.h * s));
+      const c = targetCanvas || document.createElement('canvas');
+      c.width = cw; c.height = ch;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      if (getMime(it) === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch); }
+      ctx.drawImage(it.img, 0, 0, cw, ch);
+      drawWatermark(ctx, cw, ch);
+      return c;
+    }
+
+    function drawPreview() {
+      if (!items.length) { workspace.style.display = 'none'; dropZone.style.display = 'block'; return; }
+      if (activeIdx >= items.length) activeIdx = items.length - 1;
+      const cur = items[activeIdx];
+      const isPng = formatSelect.value === 'image/png';
+      qualityInput.disabled = isPng;
+      qualityVal.textContent = isPng ? 'Lossless' : qualityInput.value;
+      dlZipBtn.style.display = items.length > 1 ? 'inline-flex' : 'none';
+      dlBtn.textContent = items.length > 1 ? 'Download Current' : 'Download Watermarked Image';
+      activeName.textContent = items.length > 1 ? `Preview (${activeIdx + 1}/${items.length}): ${cur.file.name}` : cur.file.name;
+      liveDims.textContent = `${cur.w} × ${cur.h} px`;
+      renderItem(cur, previewCanvas, 760);
+    }
+
+    function renderQueue() {
+      queueList.innerHTML = '';
+      if (items.length < 2) return;
+      items.forEach((it, idx) => {
+        const div = document.createElement('div');
+        div.className = 'q-item' + (idx === activeIdx ? ' active' : '');
+        div.dataset.idx = idx;
+        div.innerHTML = `
+          <div class="q-left">
+            <img class="q-thumb" src="${it.thumb}" alt="thumb" />
+            <div style="min-width:0;"><div class="q-name">${esc(it.file.name)}</div><div class="q-sub">${it.w}×${it.h} px</div></div>
+          </div>
+          <button type="button" class="rm-btn" data-rm="${idx}" aria-label="Remove">×</button>`;
+        queueList.appendChild(div);
+      });
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    $('addMoreBtn').addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); addFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+
+    async function addFiles(files) {
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith('image/')) continue;
+        const thumb = URL.createObjectURL(file);
+        try {
+          const img = await loadImg(thumb);
+          items.push({ file, img, thumb, w: img.naturalWidth, h: img.naturalHeight });
+        } catch { URL.revokeObjectURL(thumb); }
+      }
+      if (items.length) { dropZone.style.display = 'none'; workspace.style.display = 'block'; renderQueue(); drawPreview(); }
+    }
+
+    $('modeTextBtn').addEventListener('click', () => setMode('text'));
+    $('modeLogoBtn').addEventListener('click', () => setMode('logo'));
+    $('layoutSingleBtn').addEventListener('click', () => setLayout('single'));
+    $('layoutTileBtn').addEventListener('click', () => setLayout('tile'));
+
+    $('logoPickBtn').addEventListener('click', () => logoInput.click());
+    logoInput.addEventListener('change', async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      if (logoUrl) URL.revokeObjectURL(logoUrl);
+      logoUrl = URL.createObjectURL(f);
+      try {
+        logoImg = await loadImg(logoUrl);
+        logoStatus.textContent = `Loaded: ${f.name} (${logoImg.naturalWidth}×${logoImg.naturalHeight})`;
+        drawPreview();
+      } catch { logoStatus.textContent = 'Could not read logo image.'; }
+      logoInput.value = '';
+    });
+
+    $('posGrid').addEventListener('click', (e) => {
+      const p = e.target.dataset.pos; if (!p) return;
+      pos = p;
+      document.querySelectorAll('.pos-dot').forEach((b) => b.classList.toggle('active', b.dataset.pos === p));
+      drawPreview();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.pre;
+        setMode('text');
+        if (p === 'corner') { setLayout('single'); pos = 'br'; angleSlider.value = 0; opacitySlider.value = 80; textSize = 5; wmColor.value = '#ffffff'; wmShadow.checked = true; }
+        if (p === 'tile') { setLayout('tile'); angleSlider.value = -30; opacitySlider.value = 28; textSize = 5; gapSlider.value = 14; wmColor.value = '#ffffff'; wmShadow.checked = true; }
+        if (p === 'kyc') { wmText.value = 'FOR VERIFICATION ONLY'; setLayout('tile'); angleSlider.value = -32; opacitySlider.value = 34; textSize = 5; gapSlider.value = 16; wmColor.value = '#dc2626'; wmShadow.checked = false; }
+        if (p === 'center') { setLayout('single'); pos = 'mc'; angleSlider.value = -18; opacitySlider.value = 45; textSize = 9; wmColor.value = '#ffffff'; wmShadow.checked = true; }
+        sizeSlider.value = textSize; sizeVal.textContent = textSize;
+        opacityVal.textContent = opacitySlider.value; angleVal.textContent = angleSlider.value; gapVal.textContent = gapSlider.value;
+        document.querySelectorAll('.pos-dot').forEach((b) => b.classList.toggle('active', b.dataset.pos === pos));
+        drawPreview();
+      });
+    });
+
+    [wmText, wmFont, wmColor, wmBold, wmShadow, formatSelect].forEach((el) => el.addEventListener('input', drawPreview));
+    sizeSlider.addEventListener('input', () => { if (mode === 'text') textSize = parseInt(sizeSlider.value); else logoSize = parseInt(sizeSlider.value); sizeVal.textContent = sizeSlider.value; drawPreview(); });
+    opacitySlider.addEventListener('input', () => { opacityVal.textContent = opacitySlider.value; drawPreview(); });
+    angleSlider.addEventListener('input', () => { angleVal.textContent = angleSlider.value; drawPreview(); });
+    marginSlider.addEventListener('input', () => { marginVal.textContent = marginSlider.value; drawPreview(); });
+    gapSlider.addEventListener('input', () => { gapVal.textContent = gapSlider.value; drawPreview(); });
+    qualityInput.addEventListener('input', drawPreview);
+
+    queueList.addEventListener('click', (e) => {
+      if (e.target.dataset.rm !== undefined) {
+        const idx = parseInt(e.target.dataset.rm);
+        URL.revokeObjectURL(items[idx].thumb);
+        items.splice(idx, 1);
+        renderQueue(); drawPreview(); return;
+      }
+      const card = e.target.closest('.q-item');
+      if (card) { activeIdx = parseInt(card.dataset.idx); renderQueue(); drawPreview(); }
+    });
+
+    $('clearBtn').addEventListener('click', () => {
+      items.forEach((it) => URL.revokeObjectURL(it.thumb));
+      items = []; activeIdx = 0; renderQueue(); drawPreview();
+    });
+
+    async function exportItem(it) {
+      let fmt = getMime(it);
+      const c = renderItem(it, null, 0);
+      const q = parseInt(qualityInput.value) / 100;
+      let blob = await toBlob(c, fmt, fmt === 'image/png' ? undefined : q);
+      if (!blob) { fmt = 'image/png'; blob = await toBlob(c, fmt); }
+      const ext = fmt.split('/')[1].replace('jpeg', 'jpg');
+      return { blob, name: it.file.name.replace(/\.[^/.]+$/, '') + '-watermarked.' + ext };
+    }
+
+    dlBtn.addEventListener('click', async () => {
+      const cur = items[activeIdx]; if (!cur) return;
+      dlBtn.disabled = true; dlBtn.textContent = 'Exporting...';
+      const { blob, name } = await exportItem(cur);
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = u; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 3000);
+      dlBtn.disabled = false; drawPreview();
+    });
+
+    dlZipBtn.addEventListener('click', async () => {
+      if (items.length < 2) return;
+      dlZipBtn.disabled = true;
+      if (typeof JSZip !== 'undefined') {
+        const zip = new JSZip(), used = {};
+        for (let i = 0; i < items.length; i++) {
+          dlZipBtn.textContent = `Processing ${i + 1}/${items.length}...`;
+          let { blob, name } = await exportItem(items[i]);
+          if (used[name]) { used[name]++; name = name.replace(/(\.[^.]+)$/, `-${used[name]}$1`); } else { used[name] = 1; }
+          zip.file(name, blob);
+        }
+        const zBlob = await zip.generateAsync({ type: 'blob' });
+        const u = URL.createObjectURL(zBlob);
+        const a = document.createElement('a'); a.href = u; a.download = 'creative-north-watermarked.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 3000);
+      } else {
+        for (const it of items) {
+          const { blob, name } = await exportItem(it);
+          const u = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = u; a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(u), 3000);
+        }
+      }
+      dlZipBtn.textContent = 'Download All (ZIP)'; dlZipBtn.disabled = false;
+    });
+  </script>
+</body>
+</html>

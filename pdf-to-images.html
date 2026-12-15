@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF to Images Converter (JPG, PNG, WebP & 300 DPI) — Creative North Labs</title>
+  <meta name="description" content="Convert PDF pages to high-resolution JPG, PNG, or WebP images—or stitch pages into one long vertical image—locally in your browser. Supports password-protected PDFs and ZIP export." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 960px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .err-bar { display: none; margin-top: 14px; padding: 11px 14px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-size: 0.86rem; font-weight: 600; }
+    .pw-box { display: none; margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--bg); border: 1.5px solid var(--accent); }
+    .pw-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .pw-row input { flex: 1; min-width: 180px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 0.9rem; outline: none; }
+    .workspace { display: none; margin-top: 16px; }
+    .doc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; }
+    .doc-title { font-weight: 700; font-size: 0.94rem; word-break: break-word; }
+    .doc-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .panel { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    .quick-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+    .mini-btn { padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+    .mini-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; align-items: end; }
+    .field label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.88rem; background: var(--surface); color: var(--text); outline: none; }
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+    .field input.bad { border-color: #e11d48; background: #fff1f2; color: #b91c1c; }
+    .field input:disabled, .field select:disabled { opacity: 0.5; cursor: not-allowed; }
+    .grid-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 0.82rem; color: var(--muted); }
+    .summary-pill { padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.78rem; }
+    .page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; max-height: 410px; overflow-y: auto; padding: 4px 2px 6px; margin-bottom: 16px; }
+    .page-card { position: relative; background: var(--bg); border: 2px solid var(--border); border-radius: 10px; padding: 6px; text-align: center; cursor: pointer; transition: border-color 0.15s, background 0.15s; user-select: none; }
+    .page-card.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .page-card.dim { opacity: 0.45; }
+    .thumb-box { width: 100%; aspect-ratio: 3 / 4; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); display: grid; place-items: center; overflow: hidden; font-size: 0.72rem; color: var(--muted); }
+    .thumb-box canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .p-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 0.75rem; font-weight: 700; }
+    .p-badge { position: absolute; top: 9px; left: 9px; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.68rem; font-weight: 700; display: none; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+    .p-badge.show { display: inline-block; }
+    .zoom-btn { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); background: rgba(255,255,255,0.92); color: #0f172a; font-size: 0.72rem; display: grid; place-items: center; cursor: pointer; }
+    .prog-wrap { display: none; margin: 12px 0; }
+    .prog-track { width: 100%; height: 9px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
+    .prog-text { font-size: 0.8rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; cursor: pointer; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-danger { background: #e11d48; color: #fff; display: none; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .result-box { display: none; margin-top: 20px; padding: 16px; border-radius: 14px; background: var(--bg); border: 1.5px solid #16a34a; }
+    .res-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .res-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 12px; max-height: 460px; overflow-y: auto; padding-right: 2px; }
+    .res-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .res-img-wrap { width: 100%; height: 170px; border-radius: 7px; border: 1px solid var(--border); overflow: hidden; display: grid; place-items: center; background-image: linear-gradient(45deg, var(--surface-2) 25%, transparent 25%), linear-gradient(-45deg, var(--surface-2) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--surface-2) 75%), linear-gradient(-45deg, transparent 75%, var(--surface-2) 75%); background-size: 14px 14px; background-position: 0 0, 0 7px, 7px -7px, -7px 0; }
+    .res-img-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+    .res-name { font-weight: 700; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .res-meta { font-size: 0.74rem; color: var(--muted); }
+    .modal { position: fixed; inset: 0; background: rgba(15,23,42,0.78); display: none; place-items: center; padding: 16px; z-index: 400; }
+    .modal.open { display: grid; }
+    .modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; max-width: 680px; width: 100%; padding: 16px; max-height: 90vh; overflow-y: auto; text-align: center; }
+    .modal-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-card canvas { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); }
+    .rm-btn { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+    .rm-btn:hover { color: #e11d48; border-color: #e11d48; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>PDF to Images</h1>
+        <p>Render PDF pages into crisp JPG, PNG, or WebP images—or combine pages into one long vertical scroll image—locally in your browser. Zero uploads.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop your PDF file here</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Up to 300 DPI • Supports Password-Protected PDFs • 100% Private</p>
+        <span class="drop-btn">Select PDF File</span>
+        <input type="file" id="fileInput" accept="application/pdf,.pdf" />
+      </div>
+
+      <div class="pw-box" id="pwBox">
+        <strong style="font-size:0.92rem;">🔒 Password-Protected PDF Detected</strong>
+        <p id="pwMsg" style="font-size:0.82rem;color:var(--muted);margin-top:4px;">Enter the document password to unlock it locally in your browser.</p>
+        <div class="pw-row">
+          <input type="password" id="pwInput" placeholder="Enter PDF password..." />
+          <button type="button" class="btn btn-primary" id="unlockBtn" style="padding:9px 18px;">Unlock PDF</button>
+        </div>
+      </div>
+
+      <div class="err-bar" id="errBar"></div>
+
+      <div class="workspace" id="workspace">
+        <div class="doc-bar">
+          <div>
+            <div class="doc-title" id="docTitle">-</div>
+            <div class="doc-sub" id="docSub">-</div>
+          </div>
+          <button type="button" class="btn btn-ghost" id="changeBtn" style="padding:8px 14px;font-size:0.82rem;">Change PDF</button>
+        </div>
+
+        <div class="panel">
+          <div class="quick-row">
+            <button type="button" class="mini-btn" id="selAll">Select All</button>
+            <button type="button" class="mini-btn" id="selNone">Clear</button>
+            <button type="button" class="mini-btn" id="selOdd">Odd Pages</button>
+            <button type="button" class="mini-btn" id="selEven">Even Pages</button>
+            <button type="button" class="mini-btn" id="selInv">Invert</button>
+          </div>
+          <div class="control-grid">
+            <div class="field" style="grid-column: span 2;">
+              <label for="rangeInput">Pages to Convert (Click thumbnails or type e.g. 1-3, 5, 8)</label>
+              <input type="text" id="rangeInput" placeholder="e.g. 1-5, 8" />
+            </div>
+            <div class="field">
+              <label for="exportMode">Export Mode</label>
+              <select id="exportMode">
+                <option value="separate">Separate Images (Individual + ZIP)</option>
+                <option value="stitch">1 Long Vertical Image (Scroll)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="control-grid">
+            <div class="field">
+              <label for="formatSelect">Image Format</label>
+              <select id="formatSelect">
+                <option value="image/jpeg">JPG (Standard &amp; Lightweight)</option>
+                <option value="image/png">PNG (Lossless &amp; Sharp Text)</option>
+                <option value="image/webp">WebP (Smallest Modern Size)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="dpiSelect">Resolution (DPI)</label>
+              <select id="dpiSelect">
+                <option value="72">72 DPI (Fast Web Preview)</option>
+                <option value="150" selected>150 DPI (Standard — Recommended)</option>
+                <option value="200">200 DPI (High Clarity)</option>
+                <option value="300">300 DPI (Ultra HD / Print)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="bgMode">Page Background</label>
+              <select id="bgMode">
+                <option value="white">White Paper (Standard)</option>
+                <option value="transparent">Transparent (PNG/WebP Only)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="qualityInput">Quality: <span id="qualityVal">90</span>%</label>
+              <input type="range" id="qualityInput" min="40" max="100" value="90" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-head">
+          <span>Tap any page thumbnail to select/deselect • Tap 🔍 to inspect</span>
+          <span class="summary-pill" id="planPill">0 page(s) selected</span>
+        </div>
+        <div class="page-grid" id="pageGrid"></div>
+
+        <div class="prog-wrap" id="progWrap">
+          <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+          <div class="prog-text" id="progText">Rendering pages...</div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="convertBtn">Convert to Images</button>
+          <button type="button" class="btn btn-danger" id="stopBtn">Stop</button>
+        </div>
+
+        <div class="result-box" id="resultBox">
+          <div class="res-head">
+            <div>
+              <strong id="resTitle">Conversion Ready</strong>
+              <div id="resSub" style="font-size:0.82rem;color:var(--muted);margin-top:2px;">-</div>
+            </div>
+            <button type="button" class="btn btn-success" id="zipBtn" style="display:none;">Download All (ZIP)</button>
+          </div>
+          <div class="res-grid" id="resGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How High-Resolution Client-Side PDF Rendering Works</h2>
+      <p>Every PDF page is rasterized directly inside your browser using Mozilla's PDF.js engine—your confidential bills, notes, and certificates never touch any remote server.</p>
+      <ul>
+        <li><strong>Up to 300 DPI Clarity:</strong> Pick 150 DPI for crisp mobile reading or 300 DPI for print-ready slides, diagrams, and exam forms.</li>
+        <li><strong>Long Vertical Image Stitch:</strong> Turn multi-page resumes or study sheets into one seamless vertical image ready for instant messaging apps.</li>
+        <li><strong>Password-Protected Ready:</strong> Unlock encrypted PDFs safely inside your browser tab without uploading passwords or files anywhere.</li>
+      </ul>
+    </section>
+  </main>
+
+  <div class="modal" id="zoomModal">
+    <div class="modal-card">
+      <div class="modal-top">
+        <strong id="zoomTitle">Page Preview</strong>
+        <button type="button" class="rm-btn" id="closeZoom" aria-label="Close">×</button>
+      </div>
+      <canvas id="zoomCanvas"></canvas>
+    </div>
+  </div>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const d = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (d) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), pwBox = $('pwBox'), pwMsg = $('pwMsg'), pwInput = $('pwInput'), unlockBtn = $('unlockBtn');
+    const errBar = $('errBar'), workspace = $('workspace'), docTitle = $('docTitle'), docSub = $('docSub');
+    const rangeInput = $('rangeInput'), exportMode = $('exportMode'), formatSelect = $('formatSelect'), dpiSelect = $('dpiSelect');
+    const bgMode = $('bgMode'), qualityInput = $('qualityInput'), qualityVal = $('qualityVal'), planPill = $('planPill'), pageGrid = $('pageGrid');
+    const progWrap = $('progWrap'), progFill = $('progFill'), progText = $('progText'), convertBtn = $('convertBtn'), stopBtn = $('stopBtn');
+    const resultBox = $('resultBox'), resTitle = $('resTitle'), resSub = $('resSub'), resGrid = $('resGrid'), zipBtn = $('zipBtn');
+    const zoomModal = $('zoomModal'), zoomTitle = $('zoomTitle'), zoomCanvas = $('zoomCanvas');
+
+    let pdfJsDoc = null, totalPages = 0, baseName = 'document', pendingFile = null;
+    let selected = new Set(), outputs = [], abortFlag = false;
+    let observer = null, renderQueue = [], rendering = false, renderToken = 0;
+
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const showErr = (m) => { errBar.textContent = m; errBar.style.display = m ? 'block' : 'none'; };
+    const toBlob = (c, fmt, q) => new Promise((res) => c.toBlob((b) => res(b), fmt, q));
+
+    function syncFormatUI() {
+      const fmt = formatSelect.value;
+      const isPng = fmt === 'image/png';
+      const isJpg = fmt === 'image/jpeg';
+      qualityInput.disabled = isPng;
+      qualityVal.textContent = isPng ? 'Lossless' : qualityInput.value;
+      if (isJpg) { bgMode.value = 'white'; bgMode.disabled = true; }
+      else { bgMode.disabled = false; }
+    }
+    formatSelect.addEventListener('change', syncFormatUI);
+    qualityInput.addEventListener('input', syncFormatUI);
+
+    function setToRangeStr(set) {
+      const arr = Array.from(set).sort((a, b) => a - b);
+      if (!arr.length) return '';
+      const out = []; let s = arr[0], p = arr[0];
+      for (let i = 1; i < arr.length; i++) {
+         if (arr[i] === p + 1) p = arr[i];
+        else { out.push(s === p ? `${s}` : `${s}-${p}`); s = p = arr[i]; }
+      }
+      out.push(s === p ? `${s}` : `${s}-${p}`);
+      return out.join(', ');
+    }
+
+    function parseSet(str, max) {
+      const s = (str || '').trim();
+      if (!s) return new Set();
+      const set = new Set();
+      for (const part of s.split(',')) {
+        const p = part.trim(); if (!p) continue;
+        const m1 = p.match(/^(\d+)$/);
+        if (m1) { const n = parseInt(m1[1], 10); if (n < 1 || n > max) return null; set.add(n); continue; }
+        const m2 = p.match(/^(\d+)\s*-\s*(\d+)$/);
+        if (m2) {
+          const a = parseInt(m2[1], 10), b = parseInt(m2[2], 10);
+          if (a < 1 || b < 1 || a > max || b > max) return null;
+          for (let k = Math.min(a, b); k <= Math.max(a, b); k++) set.add(k);
+          continue;
+        }
+        return null;
+      }
+      return set;
+    }
+
+    function clearOutputs() {
+      outputs.forEach((o) => URL.revokeObjectURL(o.url));
+      outputs = []; resultBox.style.display = 'none'; resGrid.innerHTML = '';
+    }
+
+    function resetDoc() {
+      renderToken++; renderQueue = []; rendering = false;
+      if (observer) { observer.disconnect(); observer = null; }
+      if (pdfJsDoc) { try { pdfJsDoc.destroy(); } catch {} pdfJsDoc = null; }
+      clearOutputs();
+    }
+
+    async function processRenderQueue(token) {
+      if (rendering || !pdfJsDoc) return;
+      rendering = true;
+      while (renderQueue.length && token === renderToken) {
+        const { pageNum, box } = renderQueue.shift();
+        if (!box || box.dataset.rendered === '1') continue;
+        try {
+          const page = await pdfJsDoc.getPage(pageNum);
+          if (token !== renderToken) break;
+          const vp1 = page.getViewport({ scale: 1 });
+          const vp = page.getViewport({ scale: Math.min(0.45, 190 / vp1.width) });
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(vp.width));
+          c.height = Math.max(1, Math.round(vp.height));
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+          if (token !== renderToken) break;
+          box.innerHTML = ''; box.appendChild(c); box.dataset.rendered = '1';
+        } catch { box.textContent = `Page ${pageNum}`; }
+      }
+      rendering = false;
+    }
+
+    function buildGrid() {
+      pageGrid.innerHTML = '';
+      if (observer) observer.disconnect();
+      const token = renderToken;
+      observer = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (!en.isIntersecting) return;
+          const box = en.target; observer.unobserve(box);
+          if (box.dataset.rendered !== '1') {
+            renderQueue.push({ pageNum: parseInt(box.dataset.p, 10), box });
+            processRenderQueue(token);
+          }
+        });
+      }, { root: pageGrid, rootMargin: '140px' });
+
+      const frag = document.createDocumentFragment();
+      for (let p = 1; p <= totalPages; p++) {
+        const card = document.createElement('div');
+        card.className = 'page-card';
+        card.dataset.p = p;
+        card.innerHTML = `
+          <span class="p-badge" data-badge="${p}">✓</span>
+          <button type="button" class="zoom-btn" data-zoom="${p}" title="Zoom preview">🔍</button>
+          <div class="thumb-box" data-p="${p}">Page ${p}</div>
+          <div class="p-foot"><span>Page ${p}</span><span data-mark="${p}" style="color:var(--accent);"></span></div>`;
+        frag.appendChild(card);
+        observer.observe(card.querySelector('.thumb-box'));
+      }
+      pageGrid.appendChild(frag);
+    }
+
+    function syncVisualState() {
+      if (!totalPages) return;
+      if (document.activeElement !== rangeInput) {
+        rangeInput.value = setToRangeStr(selected);
+        rangeInput.classList.remove('bad');
+      }
+      pageGrid.querySelectorAll('.page-card').forEach((card) => {
+        const p = parseInt(card.dataset.p, 10);
+        const on = selected.has(p);
+        card.classList.toggle('selected', on);
+        card.classList.toggle('dim', !on);
+        card.querySelector('.p-badge').classList.toggle('show', on);
+        card.querySelector(`[data-mark="${p}"]`).textContent = on ? 'Selected' : '';
+      });
+      const isStitch = exportMode.value === 'stitch';
+      planPill.textContent = selected.size
+        ? (isStitch ? `${selected.size} page(s) → 1 Long Image` : `${selected.size} page(s) → ${selected.size} Image(s)`)
+        : 'No pages selected';
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    $('changeBtn').addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+    fileInput.addEventListener('change', (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); fileInput.value = ''; });
+
+    async function handleFile(file) {
+      showErr(''); pwBox.style.display = 'none';
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) { showErr('Please select a valid PDF file.'); return; }
+      if (typeof pdfjsLib === 'undefined') { showErr('PDF engine is still loading. Please try again in a second.'); return; }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      pendingFile = { bytes, name: file.name, size: file.size };
+      openPdfBytes(bytes, file.name, file.size, '');
+    }
+
+    async function openPdfBytes(bytes, name, size, password) {
+      showErr('');
+      try {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const doc = await pdfjsLib.getDocument({ data: bytes.slice(), password: password || undefined }).promise;
+        resetDoc();
+        pdfJsDoc = doc;
+        totalPages = doc.numPages;
+        baseName = (name.replace(/\.pdf$/i, '') || 'document').replace(/[\\/:*?"<>|]/g, '-');
+        selected = new Set(Array.from({ length: totalPages }, (_, i) => i + 1));
+        pwBox.style.display = 'none'; pwInput.value = '';
+        docTitle.textContent = name;
+        docSub.textContent = `${totalPages} page(s) • ${fmtSize(size)}`;
+        dropZone.style.display = 'none';
+        workspace.style.display = 'block';
+        buildGrid();
+        syncVisualState();
+      } catch (err) {
+        if (err && err.name === 'PasswordException') {
+          pwBox.style.display = 'block';
+          pwMsg.textContent = err.code === 2
+            ? 'Incorrect password. Please try again.'
+            : 'This PDF is password-protected. Enter password to unlock it locally.';
+          pwInput.focus();
+        } else {
+          console.error(err);
+          showErr('Could not open this PDF file. Please verify it is not corrupted.');
+        }
+      }
+    }
+
+    unlockBtn.addEventListener('click', () => { if (pendingFile) openPdfBytes(pendingFile.bytes, pendingFile.name, pendingFile.size, pwInput.value); });
+    pwInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && pendingFile) openPdfBytes(pendingFile.bytes, pendingFile.name, pendingFile.size, pwInput.value); });
+
+    $('selAll').addEventListener('click', () => { selected = new Set(Array.from({ length: totalPages }, (_, i) => i + 1)); syncVisualState(); });
+    $('selNone').addEventListener('click', () => { selected.clear(); syncVisualState(); });
+    $('selOdd').addEventListener('click', () => { selected = new Set(Array.from({ length: totalPages }, (_, i) => i + 1).filter((p) => p % 2 === 1)); syncVisualState(); });
+    $('selEven').addEventListener('click', () => { selected = new Set(Array.from({ length: totalPages }, (_, i) => i + 1).filter((p) => p % 2 === 0)); syncVisualState(); });
+    $('selInv').addEventListener('click', () => { const n = new Set(); for (let p = 1; p <= totalPages; p++) if (!selected.has(p)) n.add(p); selected = n; syncVisualState(); });
+    exportMode.addEventListener('change', syncVisualState);
+
+    rangeInput.addEventListener('input', () => {
+      const parsed = parseSet(rangeInput.value, totalPages);
+      rangeInput.classList.toggle('bad', parsed === null);
+      if (parsed !== null) { selected = parsed; syncVisualState(); }
+    });
+
+    pageGrid.addEventListener('click', async (e) => {
+      const z = e.target.dataset.zoom;
+      if (z) {
+        e.stopPropagation();
+        if (!pdfJsDoc) return;
+        const pNum = parseInt(z, 10);
+        zoomTitle.textContent = `Page ${pNum} of ${totalPages}`;
+        zoomModal.classList.add('open');
+        const page = await pdfJsDoc.getPage(pNum);
+        const vp1 = page.getViewport({ scale: 1 });
+        const sc = Math.min(1.8, Math.max(0.8, (Math.min(window.innerWidth, 660) - 54) / vp1.width));
+        const vp = page.getViewport({ scale: sc });
+        zoomCanvas.width = Math.round(vp.width); zoomCanvas.height = Math.round(vp.height);
+        const ctx = zoomCanvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, zoomCanvas.width, zoomCanvas.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        return;
+      }
+      const card = e.target.closest('.page-card'); if (!card) return;
+      const p = parseInt(card.dataset.p, 10);
+      if (selected.has(p)) selected.delete(p); else selected.add(p);
+      syncVisualState();
+    });
+
+    $('closeZoom').addEventListener('click', () => zoomModal.classList.remove('open'));
+    zoomModal.addEventListener('click', (e) => { if (e.target === zoomModal) zoomModal.classList.remove('open'); });
+
+    async function renderPageCanvas(pNum, targetScale, isTrans) {
+      const page = await pdfJsDoc.getPage(pNum);
+      const vp1 = page.getViewport({ scale: 1 });
+      let sc = targetScale;
+      const maxDim = Math.max(vp1.width * sc, vp1.height * sc);
+      if (maxDim > 4500) sc = 4500 / Math.max(vp1.width, vp1.height);
+      const vp = page.getViewport({ scale: sc });
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(vp.width));
+      c.height = Math.max(1, Math.round(vp.height));
+      const ctx = c.getContext('2d');
+      if (!isTrans) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); }
+      await page.render({ canvasContext: ctx, viewport: vp, background: isTrans ? 'rgba(0,0,0,0)' : '#ffffff' }).promise;
+      return c;
+    }
+
+    function renderResultCards() {
+      const totalBytes = outputs.reduce((s, o) => s + o.size, 0);
+      resTitle.textContent = `${outputs.length} Image(s) Ready`;
+      resSub.textContent = `Total size: ${fmtSize(totalBytes)}`;
+      zipBtn.style.display = outputs.length > 1 ? 'inline-flex' : 'none';
+      resGrid.innerHTML = outputs.map((o) => `
+        <div class="res-card">
+          <div class="res-img-wrap"><img src="${o.url}" alt="${esc(o.name)}" /></div>
+          <div class="res-name" title="${esc(o.name)}">${esc(o.name)}</div>
+          <div class="res-meta">${o.w}×${o.h} px &bull; ${fmtSize(o.size)}</div>
+          <a class="mini-btn" style="text-align:center;background:#16a34a;border-color:#16a34a;color:#fff;" href="${o.url}" download="${esc(o.name)}">Download</a>
+        </div>`).join('');
+      resultBox.style.display = 'block';
+      resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    stopBtn.addEventListener('click', () => { abortFlag = true; stopBtn.disabled = true; progText.textContent = 'Stopping...'; });
+
+    convertBtn.addEventListener('click', async () => {
+      showErr('');
+      if (!pdfJsDoc) return;
+      if (parseSet(rangeInput.value, totalPages) === null) {
+        showErr(`Invalid page range "${rangeInput.value}". Enter pages between 1 and ${totalPages}.`);
+        return;
+      }
+      const pages = Array.from(selected).sort((a, b) => a - b);
+      if (!pages.length) { showErr('Please select at least 1 page to convert.'); return; }
+
+      abortFlag = false;
+      convertBtn.disabled = true; convertBtn.textContent = 'Converting...';
+      stopBtn.style.display = 'inline-flex'; stopBtn.disabled = false;
+      clearOutputs();
+      progWrap.style.display = 'block'; progFill.style.width = '4%'; progText.textContent = 'Starting conversion...';
+
+      let fmt = formatSelect.value;
+      const dpi = parseInt(dpiSelect.value, 10) || 150;
+      const baseScale = dpi / 72;
+      const q = parseInt(qualityInput.value, 10) / 100;
+      const isTrans = fmt !== 'image/jpeg' && bgMode.value === 'transparent';
+      const padLen = Math.max(2, String(totalPages).length);
+
+      try {
+        if (exportMode.value === 'stitch') {
+          const metas = [];
+          let maxW = 0, sumH = 0;
+          for (let i = 0; i < pages.length; i++) {
+            const pg = await pdfJsDoc.getPage(pages[i]);
+            const vp = pg.getViewport({ scale: baseScale });
+            metas.push({ pNum: pages[i], w: vp.width, h: vp.height });
+            maxW = Math.max(maxW, vp.width);
+            sumH += vp.height;
+          }
+          const gap = 16;
+          const totalRawH = sumH + gap * Math.max(0, metas.length - 1);
+          const clampFac = Math.min(1, 14000 / Math.max(1, totalRawH), 3200 / Math.max(1, maxW));
+          const finalW = Math.max(1, Math.round(maxW * clampFac));
+          const finalH = Math.max(1, Math.round(totalRawH * clampFac));
+          const scGap = Math.round(gap * clampFac);
+
+          const longC = document.createElement('canvas');
+          longC.width = finalW; longC.height = finalH;
+          const lCtx = longC.getContext('2d');
+          if (!isTrans) { lCtx.fillStyle = '#ffffff'; lCtx.fillRect(0, 0, finalW, finalH); }
+
+          let curY = 0;
+          for (let i = 0; i < metas.length; i++) {
+            if (abortFlag) break;
+            progFill.style.width = `${Math.round(((i + 0.5) / metas.length) * 90)}%`;
+            progText.textContent = `Stitching page ${i + 1} of ${metas.length}...`;
+            const c = await renderPageCanvas(metas[i].pNum, baseScale * clampFac, isTrans);
+            const dx = Math.round((finalW - c.width) / 2);
+            lCtx.drawImage(c, dx, curY);
+            curY += c.height + scGap;
+            c.width = 0; c.height = 0;
+          }
+
+          if (!abortFlag) {
+            progFill.style.width = '96%'; progText.textContent = 'Encoding long image...';
+            let blob = await toBlob(longC, fmt, fmt === 'image/png' ? undefined : q);
+            if (!blob) { fmt = 'image/png'; blob = await toBlob(longC, fmt); }
+            const ext = fmt.split('/')[1].replace('jpeg', 'jpg');
+            outputs.push({ name: `${baseName}-long-${pages.length}pages.${ext}`, w: finalW, h: finalH, size: blob.size, blob, url: URL.createObjectURL(blob) });
+          }
+          longC.width = 0; longC.height = 0;
+        } else {
+          for (let i = 0; i < pages.length; i++) {
+            if (abortFlag) break;
+            const pNum = pages[i];
+            progFill.style.width = `${Math.round(((i + 1) / pages.length) * 96)}%`;
+            progText.textContent = `Rendering page ${pNum} (${i + 1}/${pages.length}) at ${dpi} DPI...`;
+            const c = await renderPageCanvas(pNum, baseScale, isTrans);
+            let outFmt = fmt;
+            let blob = await toBlob(c, outFmt, outFmt === 'image/png' ? undefined : q);
+            if (!blob) { outFmt = 'image/png'; blob = await toBlob(c, outFmt); }
+            const ext = outFmt.split('/')[1].replace('jpeg', 'jpg');
+            const fname = `${baseName}-page-${String(pNum).padStart(padLen, '0')}.${ext}`;
+            outputs.push({ name: fname, w: c.width, h: c.height, size: blob.size, blob, url: URL.createObjectURL(blob) });
+            c.width = 0; c.height = 0;
+          }
+        }
+
+        if (outputs.length) {
+          progFill.style.width = '100%';
+          progText.textContent = abortFlag ? `Stopped early (${outputs.length} saved)` : 'Done!';
+          renderResultCards();
+        }
+      } catch (err) {
+        console.error(err);
+        showErr('Conversion failed on this page. Try a lower DPI (like 150 DPI) for very large PDFs.');
+      } finally {
+        convertBtn.disabled = false; convertBtn.textContent = 'Convert to Images';
+        stopBtn.style.display = 'none'; stopBtn.disabled = false;
+        setTimeout(() => { progWrap.style.display = 'none'; }, 700);
+      }
+    });
+
+    zipBtn.addEventListener('click', async () => {
+      if (outputs.length < 2) return;
+      zipBtn.disabled = true; zipBtn.textContent = 'Creating ZIP...';
+      if (typeof JSZip !== 'undefined') {
+        const zip = new JSZip();
+        outputs.forEach((o) => zip.file(o.name, o.blob));
+        const zBlob = await zip.generateAsync({ type: 'blob' });
+        const u = URL.createObjectURL(zBlob);
+        const a = document.createElement('a'); a.href = u; a.download = `${baseName}-images.zip`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 3000);
+      } else {
+        outputs.forEach((o, idx) => setTimeout(() => {
+          const a = document.createElement('a'); a.href = o.url; a.download = o.name;
+          document.body.appendChild(a); a.click(); a.remove();
+        }, idx * 250));
+      }
+      zipBtn.textContent = 'Download All (ZIP)'; zipBtn.disabled = false;
+    });
+
+    syncFormatUI();
+  </script>
+</body>
+</html>

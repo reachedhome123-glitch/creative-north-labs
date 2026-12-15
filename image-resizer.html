@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advance Image Resizer (Pixels & KB) — Creative North Labs</title>
+  <meta name="description" content="Resize images by exact pixels, percentage, or target KB size locally in your browser. Smart crop, JPG/PNG/WebP conversion, 100% private and free." />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .tool-main { max-width: 880px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 20px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .controls { display: none; margin-top: 20px; }
+    .presets-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 8px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .preset-btn { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.8rem; font-weight: 600; transition: all 0.2s; }
+    .preset-btn:hover, .preset-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .field label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .field input, .field select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.94rem; background: var(--bg); color: var(--text); outline: none; }
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+    .field input:disabled { opacity: 0.5; cursor: not-allowed; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; font-size: 0.9rem; font-weight: 500; cursor: pointer; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .btn { padding: 12px 20px; border: none; border-radius: 10px; font-size: 0.94rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; }
+    .btn:hover { opacity: 0.92; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; display: none; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .stats { margin-top: 18px; padding: 14px 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 0.88rem; }
+    .save-pill { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--success-bg); color: var(--success-text); font-size: 0.78rem; font-weight: 700; }
+    .preview-box { margin-top: 20px; text-align: center; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .preview-box img { max-width: 100%; max-height: 360px; border-radius: 8px; object-fit: contain; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo">
+        <span class="logo-mark">CN</span>
+        Creative North <span>Labs</span>
+      </a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Advance Image Resizer</h1>
+        <p>Resize by pixels, percentage, or exact target KB size with smart cropping. 100% private—runs locally in your browser.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop your image here</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Supports JPG, PNG, WebP • Zero server upload</p>
+        <span class="drop-btn">Choose Image</span>
+        <input type="file" id="fileInput" accept="image/*" />
+      </div>
+
+      <div class="controls" id="controls">
+        <div class="presets-label">Quick Presets</div>
+        <div class="presets">
+          <button type="button" class="preset-btn" data-w="200" data-h="230" data-kb="50">Exam Photo (50KB)</button>
+          <button type="button" class="preset-btn" data-w="300" data-h="100" data-kb="20">Signature (20KB)</button>
+          <button type="button" class="preset-btn" data-w="413" data-h="531" data-kb="100">Passport (35×45mm)</button>
+          <button type="button" class="preset-btn" data-w="1080" data-h="1080" data-kb="">Instagram (1:1)</button>
+          <button type="button" class="preset-btn" data-w="1280" data-h="720" data-kb="">YouTube (16:9)</button>
+        </div>
+
+        <div class="control-grid">
+          <div class="field">
+            <label for="widthInput">Width (px)</label>
+            <input type="number" id="widthInput" min="1" max="10000" />
+          </div>
+          <div class="field">
+            <label for="heightInput">Height (px)</label>
+            <input type="number" id="heightInput" min="1" max="10000" />
+          </div>
+          <div class="field">
+            <label for="percentInput">Scale (%)</label>
+            <input type="number" id="percentInput" value="100" min="1" max="500" />
+          </div>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="lockRatio" checked />
+          Lock Aspect Ratio (Keep original proportions)
+        </label>
+
+        <div class="control-grid">
+          <div class="field">
+            <label for="fitMode">Fit Mode (When ratio changes)</label>
+            <select id="fitMode">
+              <option value="cover">Smart Crop (No Stretch)</option>
+              <option value="contain">Fit with Padding</option>
+              <option value="stretch">Exact Stretch</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="formatSelect">Output Format</label>
+            <select id="formatSelect">
+              <option value="image/jpeg">JPG (Best for KB limit)</option>
+              <option value="image/webp">WebP (Smallest size)</option>
+              <option value="image/png">PNG (Lossless)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="qualityInput">Quality: <span id="qualityVal">90</span>%</label>
+            <input type="range" id="qualityInput" min="10" max="100" value="90" />
+          </div>
+          <div class="field">
+            <label for="targetKb">Target Max Size (KB, optional)</label>
+            <input type="number" id="targetKb" placeholder="e.g. 50" min="5" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="resizeBtn">Resize Image</button>
+          <a class="btn btn-success" id="downloadBtn" download="resized-image.jpg">Download Image</a>
+          <button type="button" class="btn btn-ghost" id="resetBtn">New Image</button>
+        </div>
+
+        <div class="stats">
+          <span><strong>Original:</strong> <span id="origInfo">-</span></span>
+          <span><strong>Output:</strong> <span id="newInfo">Click "Resize Image"</span><span id="savePill" class="save-pill" style="display:none;"></span></span>
+        </div>
+
+        <div class="preview-box">
+          <img id="previewImg" alt="Image Preview" />
+        </div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How to Resize an Image Online Privately</h2>
+      <p>Creative North Labs processes every image inside your device browser using HTML5 Canvas. Your photos are never uploaded to any server.</p>
+      <ul>
+        <li><strong>Exact Pixels &amp; Presets:</strong> Enter custom width and height or pick one-click sizes for exam forms, passport photos, Instagram, or YouTube.</li>
+        <li><strong>Smart Crop Protection:</strong> Prevents faces and objects from stretching when switching to a different aspect ratio.</li>
+        <li><strong>Target KB Control:</strong> Enter any maximum KB limit (like 20KB or 50KB) and the tool automatically optimizes compression to fit under your limit.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      themeToggle.textContent = '☀️';
+    }
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      document.documentElement.toggleAttribute('data-theme', !isDark);
+      if (!isDark) document.documentElement.setAttribute('data-theme', 'dark');
+      localStorage.setItem('cnl-theme', isDark ? 'light' : 'dark');
+      themeToggle.textContent = isDark ? '🌙' : '☀️';
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), controls = $('controls');
+    const widthInput = $('widthInput'), heightInput = $('heightInput'), percentInput = $('percentInput');
+    const lockRatio = $('lockRatio'), fitMode = $('fitMode'), formatSelect = $('formatSelect');
+    const qualityInput = $('qualityInput'), qualityVal = $('qualityVal'), targetKb = $('targetKb');
+    const resizeBtn = $('resizeBtn'), downloadBtn = $('downloadBtn'), resetBtn = $('resetBtn');
+    const origInfo = $('origInfo'), newInfo = $('newInfo'), savePill = $('savePill'), previewImg = $('previewImg');
+
+    let originalImage = null, origW = 0, origH = 0, origSize = 0, origName = 'image', lastUrl = null;
+
+    const formatSize = (bytes) => bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : (bytes / 1024).toFixed(1) + ' KB';
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault(); dropZone.classList.remove('dragover');
+      if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+    function loadFile(file) {
+      if (!file.type.startsWith('image/')) { alert('Please select a valid image file (JPG, PNG, or WebP).'); return; }
+      origName = file.name.replace(/\.[^/.]+$/, '');
+      origSize = file.size;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          originalImage = img; origW = img.width; origH = img.height;
+          widthInput.value = origW; heightInput.value = origH; percentInput.value = 100;
+          targetKb.value = '';
+          previewImg.src = e.target.result;
+          origInfo.textContent = `${origW}×${origH} px (${formatSize(origSize)})`;
+          newInfo.textContent = 'Ready to resize';
+          savePill.style.display = 'none';
+          downloadBtn.style.display = 'none';
+          dropZone.style.display = 'none';
+          controls.style.display = 'block';
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        lockRatio.checked = false;
+        widthInput.value = btn.dataset.w;
+        heightInput.value = btn.dataset.h;
+        targetKb.value = btn.dataset.kb;
+        if (btn.dataset.kb) { formatSelect.value = 'image/jpeg'; qualityInput.disabled = false; }
+        if (origW) percentInput.value = Math.round((btn.dataset.w / origW) * 100);
+      });
+    });
+
+    widthInput.addEventListener('input', () => {
+      const w = parseInt(widthInput.value);
+      if (!w || w < 1 || !origW) return;
+      if (lockRatio.checked) heightInput.value = Math.max(1, Math.round((w / origW) * origH));
+      percentInput.value = Math.round((w / origW) * 100);
+    });
+
+    heightInput.addEventListener('input', () => {
+      const h = parseInt(heightInput.value);
+      if (!h || h < 1 || !origH) return;
+      if (lockRatio.checked) widthInput.value = Math.max(1, Math.round((h / origH) * origW));
+      percentInput.value = Math.round((h / origH) * 100);
+    });
+
+    percentInput.addEventListener('input', () => {
+      const p = parseFloat(percentInput.value);
+      if (!p || p < 1 || !origW) return;
+      widthInput.value = Math.max(1, Math.round((origW * p) / 100));
+      heightInput.value = Math.max(1, Math.round((origH * p) / 100));
+    });
+
+    formatSelect.addEventListener('change', () => {
+      qualityInput.disabled = formatSelect.value === 'image/png';
+    });
+    qualityInput.addEventListener('input', () => { qualityVal.textContent = qualityInput.value; });
+
+    resetBtn.addEventListener('click', () => {
+      fileInput.value = '';
+      controls.style.display = 'none';
+      dropZone.style.display = 'block';
+      downloadBtn.style.display = 'none';
+      document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+    });
+
+    const toBlob = (canvas, fmt, q) => new Promise((res) => canvas.toBlob(res, fmt, q));
+
+    function renderCanvas(w, h, fmt, mode) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      if (fmt === 'image/jpeg' || mode === 'contain') {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+      }
+      if (mode === 'cover') {
+        const imgRatio = origW / origH, targetRatio = w / h;
+        let sx = 0, sy = 0, sw = origW, sh = origH;
+        if (imgRatio > targetRatio) { sw = origH * targetRatio; sx = (origW - sw) / 2; }
+        else { sh = origW / targetRatio; sy = (origH - sh) / 2; }
+        ctx.drawImage(originalImage, sx, sy, sw, sh, 0, 0, w, h);
+      } else if (mode === 'contain') {
+        const s = Math.min(w / origW, h / origH);
+        const dw = origW * s, dh = origH * s;
+        ctx.drawImage(originalImage, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      } else {
+        ctx.drawImage(originalImage, 0, 0, w, h);
+      }
+      return canvas;
+    }
+
+    resizeBtn.addEventListener('click', async () => {
+      if (!originalImage) return;
+      resizeBtn.textContent = 'Processing...';
+      resizeBtn.disabled = true;
+
+      const w = Math.min(10000, Math.max(1, parseInt(widthInput.value) || origW));
+      const h = Math.min(10000, Math.max(1, parseInt(heightInput.value) || origH));
+      let fmt = formatSelect.value;
+      const maxKb = parseFloat(targetKb.value);
+      if (maxKb && fmt === 'image/png') { fmt = 'image/jpeg'; formatSelect.value = fmt; qualityInput.disabled = false; }
+
+      const canvas = renderCanvas(w, h, fmt, fitMode.value);
+      let q = parseInt(qualityInput.value) / 100;
+      let blob = await toBlob(canvas, fmt, q);
+
+      if (maxKb && blob.size / 1024 > maxKb) {
+        let low = 0.05, high = q;
+        for (let i = 0; i < 10; i++) {
+          const mid = (low + high) / 2;
+          const test = await toBlob(canvas, fmt, mid);
+          if (test.size / 1024 <= maxKb) { blob = test; low = mid; }
+          else { high = mid; if (i === 9) blob = test; }
+        }
+      }
+
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+      lastUrl = URL.createObjectURL(blob);
+      const ext = fmt.split('/')[1].replace('jpeg', 'jpg');
+      previewImg.src = lastUrl;
+      downloadBtn.href = lastUrl;
+      downloadBtn.download = `${origName}-${w}x${h}.${ext}`;
+      downloadBtn.style.display = 'inline-flex';
+
+      const note = (maxKb && blob.size / 1024 > maxKb) ? ' (Reduce pixels for smaller KB)' : '';
+      newInfo.textContent = `${w}×${h} px (${formatSize(blob.size)})${note}`;
+
+      const saved = Math.round(((origSize - blob.size) / origSize) * 100);
+      if (saved > 0) {
+        savePill.textContent = `Saved ${saved}%`;
+        savePill.style.display = 'inline-block';
+      } else {
+        savePill.style.display = 'none';
+      }
+
+      resizeBtn.textContent = 'Resize Image';
+      resizeBtn.disabled = false;
+    });
+  </script>
+</body>
+  </html>
+  

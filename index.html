@@ -3,127 +3,406 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Creative North Labs — Fast, Private Image & PDF Tools</title>
-  <meta name="description" content="Free, fast, and 100% private browser-based Image and PDF tools. Resize, compress, and convert files locally with zero server uploads." />
+  <title>Creative North Labs — Fast, Private Image & PDF Tools Online</title>
+  <meta name="description" content="Free, fast, and 100% private browser-based Image & PDF tools. Resize, compress, crop, convert images, and merge, split, or organize PDFs locally with zero server uploads." />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header>
     <div class="container nav">
-      <a href="/" class="logo">Creative North <span>Labs</span></a>
+      <a href="/" class="logo">
+        <span class="logo-mark">CN</span>
+        Creative North <span>Labs</span>
+      </a>
+
       <nav class="nav-links">
-        <a href="#image-tools">Image Tools</a>
-        <a href="#pdf-tools">PDF Tools</a>
-        <a href="#privacy">Privacy</a>
+        <a href="#tools" data-jump="all">All Tools</a>
+        <a href="#tools" data-jump="image">Image Tools</a>
+        <a href="#tools" data-jump="pdf">PDF Tools</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#faq">FAQ</a>
       </nav>
+
+      <div class="nav-actions">
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode" title="Toggle Dark / Light Mode">🌙</button>
+        <button class="icon-btn menu-btn" id="menuToggle" aria-label="Open menu">☰</button>
+      </div>
+    </div>
+
+    <div class="mobile-menu" id="mobileMenu">
+      <a href="#tools" data-jump="all">All Tools</a>
+      <a href="#tools" data-jump="image">Image Tools</a>
+      <a href="#tools" data-jump="pdf">PDF Tools</a>
+      <a href="#how-it-works">How It Works</a>
+      <a href="#faq">FAQ</a>
     </div>
   </header>
 
-  <main class="container">
-    <section class="hero">
-      <span class="badge">100% Private • Runs Locally in Your Browser</span>
-      <h1>Fast, Private Image &amp; PDF Tools</h1>
-      <p>Resize, compress, convert, and organize your images and PDFs instantly. Your files never leave your device—zero uploads, zero waiting.</p>
-    </section>
-
-    <section id="image-tools">
-      <h2 class="section-title">Image Tools</h2>
-      <div class="grid">
-        <a href="image-resizer.html" class="card">
-          <div>
-            <div class="card-top">
-              <span class="icon">📐</span>
-              <span class="tag">Live</span>
-            </div>
-            <h3>Advance Image Resizer</h3>
-            <p>Resize images by exact pixels, percentage, or target KB size with aspect ratio lock.</p>
-          </div>
-        </a>
-
-        <div class="card">
-          <div>
-            <div class="card-top">
-              <span class="icon">🗜️</span>
-              <span class="tag soon">Coming Soon</span>
-            </div>
-            <h3>Image Compressor</h3>
-            <p>Reduce JPG, PNG, and WebP file sizes sharply while keeping visual quality crisp.</p>
-          </div>
-        </div>
-
-        <div class="card">
-          <div>
-            <div class="card-top">
-              <span class="icon">🔄</span>
-              <span class="tag soon">Coming Soon</span>
-            </div>
-            <h3>Image Format Converter</h3>
-            <p>Convert between JPG, PNG, and WebP formats instantly right inside your browser.</p>
-          </div>
-        </div>
+  <section class="hero">
+    <div class="container">
+      <div class="badge">
+        <span class="badge-dot"></span>
+        100% Client-Side • Your Files Never Leave Your Device
       </div>
-    </section>
+      <h1>Every <span>Photo &amp; PDF Tool</span> You Need, Instant &amp; Private</h1>
+      <p>Resize, compress, convert, crop images, and merge or split PDFs right inside your browser. Zero uploads, zero sign-ups, zero server waiting.</p>
 
-    <section id="pdf-tools">
-      <h2 class="section-title">PDF Tools</h2>
-      <div class="grid">
-        <div class="card">
-          <div>
-            <div class="card-top">
-              <span class="icon">📑</span>
-              <span class="tag soon">Coming Soon</span>
-            </div>
-            <h3>Merge PDF</h3>
-            <p>Combine multiple PDF documents into one clean file in your preferred order.</p>
-          </div>
-        </div>
-
-        <div class="card">
-          <div>
-            <div class="card-top">
-              <span class="icon">✂️</span>
-              <span class="tag soon">Coming Soon</span>
-            </div>
-            <h3>Split PDF</h3>
-            <p>Extract specific pages or split a large PDF into separate documents in seconds.</p>
-          </div>
-        </div>
-
-        <div class="card">
-          <div>
-            <div class="card-top">
-              <span class="icon">🖼️</span>
-              <span class="tag soon">Coming Soon</span>
-            </div>
-            <h3>Images to PDF</h3>
-            <p>Turn JPG and PNG photos into a high-quality, ready-to-share PDF document.</p>
-          </div>
-        </div>
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input type="text" id="toolSearch" class="search-input" placeholder="Search tools... (e.g. resize, compress, 50kb, merge pdf, jpg)" autocomplete="off" />
+        <button class="clear-search" id="clearSearch" aria-label="Clear search">×</button>
       </div>
-    </section>
-  </main>
 
-  <section id="privacy" class="features">
-    <div class="container feature-grid">
-      <div>
-        <h4>🔒 100% Client-Side Privacy</h4>
-        <p>All processing happens on your own device. We never see, store, or upload your files.</p>
-      </div>
-      <div>
-        <h4>⚡ Instant Processing</h4>
-        <p>No server queues or slow uploads. Tools run at native browser speed.</p>
-      </div>
-      <div>
-        <h4>🌍 Free Forever</h4>
-        <p>Built for students, creators, and professionals worldwide with no sign-up required.</p>
+      <div class="stats-bar">
+        <span><strong>18</strong> Pro Utilities</span>
+        <span><strong>0 KB</strong> Uploaded to Servers</span>
+        <span><strong>100%</strong> Free Forever</span>
+        <span><strong>Mobile &amp; Desktop</strong> Ready</span>
       </div>
     </div>
   </section>
 
-  <footer>
-    <div class="container">
-      <p>&copy; 2026 Creative North Labs. All rights reserved.</p>
+  <main class="container" id="tools">
+    <div class="filter-bar">
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-filter="all">All Tools (18)</button>
+        <button class="tab-btn" data-filter="image">Image Tools (9)</button>
+        <button class="tab-btn" data-filter="pdf">PDF Tools (9)</button>
+        <button class="tab-btn" data-filter="convert">Converters (4)</button>
+        <button class="tab-btn" data-filter="live">Live Now</button>
+      </div>
+      <div class="tool-count" id="toolCount">Showing 18 tools</div>
     </div>
-  </footer>
-</body>
-</html>
+
+    <div class="grid" id="toolsGrid">
+      <!-- IMAGE TOOLS (9) -->
+      <a href="image-resizer.html" class="card" data-cat="image" data-status="live" data-keywords="resize image pixels kb size dimensions exam photo scale aspect ratio">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            </div>
+            <span class="tag live">Live</span>
+          </div>
+          <h3>Advance Image Resizer</h3>
+          <p>Resize by exact pixels, percentage, or target KB size with aspect ratio lock and format conversion.</p>
+        </div>
+        <div class="card-foot"><span>Open Tool</span><span>&rarr;</span></div>
+      </a>
+
+      <div class="card" data-cat="image" data-status="soon" data-keywords="compress image reduce size kb mb optimize jpg png webp shrink">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-emerald">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Image Compressor</h3>
+          <p>Shrink JPG, PNG, and WebP file sizes by up to 80% while keeping sharp visual quality.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="image convert" data-status="soon" data-keywords="convert image jpg png webp format change photo">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-purple">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Image Format Converter</h3>
+          <p>Convert images instantly between JPG, PNG, and WebP with custom quality settings.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="image" data-status="soon" data-keywords="crop image cut aspect ratio square instagram youtube thumbnail">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-orange">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Smart Image Cropper</h3>
+          <p>Crop photos freely or use presets for 1:1, 16:9, 4:5, and passport ratios with pixel precision.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="image" data-status="soon" data-keywords="passport photo exam signature maker 20kb 50kb neet jee ssc form">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-cyan">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7 21v-2a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v2"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Passport &amp; Exam Photo Maker</h3>
+          <p>Create exact dimension &amp; KB-size photos and signatures for global visas and exam forms.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="image" data-status="soon" data-keywords="rotate flip mirror turn image 90 180">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Rotate &amp; Flip Image</h3>
+          <p>Rotate photos by any angle or flip horizontally and vertically in a single click.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="image" data-status="soon" data-keywords="watermark image text logo protect copyright">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-rose">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Watermark Image</h3>
+          <p>Stamp custom text or logo watermarks with opacity, tile, and position controls.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="image" data-status="soon" data-keywords="exif metadata remover privacy gps location strip photo">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-emerald">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>EXIF Metadata Remover</h3>
+          <p>Strip hidden camera details and GPS coordinates from photos before sharing online.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="image convert" data-status="soon" data-keywords="base64 encode image data uri developer color picker">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-purple">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Image to Base64</h3>
+          <p>Convert images into ready-to-use Base64 data URIs for web developers and CSS embeds.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <!-- PDF TOOLS (9) -->
+      <div class="card" data-cat="pdf" data-status="soon" data-keywords="merge pdf combine join multiple documents">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-rose">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Merge PDF</h3>
+          <p>Combine multiple PDF files into one clean document and drag to reorder pages effortlessly.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="pdf" data-status="soon" data-keywords="split pdf extract pages cut separate document">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-orange">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Split PDF</h3>
+          <p>Extract specific page ranges or split every page of a PDF into separate downloadable files.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="pdf convert" data-status="soon" data-keywords="images to pdf jpg png photos convert document">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Images to PDF</h3>
+          <p>Turn multiple JPG or PNG photos into a clean, print-ready A4 or custom-size PDF.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="pdf convert" data-status="soon" data-keywords="pdf to images jpg png export pages extract">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-cyan">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>PDF to Images</h3>
+          <p>Render every page of a PDF document into high-resolution JPG or PNG images.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="pdf" data-status="soon" data-keywords="compress pdf reduce size optimize kb mb shrink">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-emerald">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Compress PDF</h3>
+          <p>Reduce heavy PDF file sizes locally so they upload faster to portals and email.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="pdf" data-status="soon" data-keywords="organize reorder delete remove pages pdf">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-purple">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Organize &amp; Delete Pages</h3>
+          <p>Rearrange page order or remove unwanted blank pages from any PDF visually.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="pdf" data-status="soon" data-keywords="rotate pdf turn pages landscape portrait">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-orange">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Rotate PDF</h3>
+          <p>Fix upside-down or sideways scanned PDF pages individually or all at once.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="pdf" data-status="soon" data-keywords="page numbers pdf numbering footer header">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Add Page Numbers</h3>
+          <p>Insert clean page numbers into PDF headers or footers with custom font and position.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+
+      <div class="card" data-cat="pdf" data-status="soon" data-keywords="watermark pdf stamp confidential text protect">
+        <div>
+          <div class="card-top">
+            <div class="icon-box ic-rose">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <span class="tag soon">Coming Soon</span>
+          </div>
+          <h3>Watermark PDF</h3>
+          <p>Add diagonal text or brand stamps across all pages of your PDF documents.</p>
+        </div>
+        <div class="card-foot"><span>In Development</span><span>Soon</span></div>
+      </div>
+    </div>
+
+    <div class="empty-state" id="emptyState">
+      <h3>No matching tools found</h3>
+      <p style="color:var(--muted);margin-top:6px;">Try searching for "resize", "compress", "merge", or switch back to "All Tools".</p>
+    </div>
+  </main>
+
+  <section class="section-band alt" id="how-it-works">
+    <div class="container">
+      <div class="section-head">
+        <h2>How Creative North Labs Works</h2>
+        <p>Built on modern browser technology so your tasks finish in milliseconds without cloud uploads.</p>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <h3>Choose Your Tool &amp; File</h3>
+          <p>Pick any Photo or PDF utility and drop your file from your phone or computer.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <h3>Instant Local Processing</h3>
+          <p>Your browser's engine handles resizing, compression, or merging directly on your device.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <h3>Download Clean Output</h3>
+          <p>Save your ready-to-use file immediately—no watermarks, no email gates, no limits.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-band" id="privacy">
+    <div class="container">
+      <div class="section-head">
+        <h2>Why Creators &amp; Students Trust Us</h2>
+        <p>Designed from day one for absolute privacy, speed, and everyday reliability.</p>
+      </div>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h4>🔒 Zero Server Uploads</h4>
+          <p>Unlike traditional tools that upload your personal IDs and photos to remote servers, everything stays 100% inside your browser tab.</p>
+        </div>
+        <div class="feature-card">
+          <h4>⚡ Native Browser Speed</h4>
+          <p>No waiting in server queues or burning mobile data uploading large images. Even slow networks feel instant.</p>
+        </div>
+        <div class="feature-card">
+          <h4>🎯 Precision Controls</h4>
+          <p>Dial in exact pixel dimensions, target KB limits, and output formats tailored for forms, social media, and print.</p>
+        </div>
+        <div class="feature-card">
+          <h4>🌍 Built for Everyone</h4>
+          <p>Works smoothly on Android, iPhone, Windows, and Mac with zero app installation or account sign-up required.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-band alt" id="faq">
+    <div class="container">
+      <div class="section-head">
+        <h2>Frequently Asked Questions</h2>
+        <p>Everything you need to know about privacy, file security, and usage.</p>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>Are my photos and PDF files safe on Creative North Labs?</summary>
+          <p>Yes, 100%. Every tool runs completely client-side inside your own web browser using HTML5 Canvas and local JavaScript engines. Your files are never uploaded to any external server and vanish the moment you close the tab.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Is Creative North Labs completely free to use?</summary>
+          <p>Yes. All standa

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Passport & Exam Photo Maker (300 DPI, Name/DOP & Print Sheet) — Creative North Labs</title>
+  <meta name="description" content="Create passport, visa, NEET, JEE, SSC, UPSC photos and signatures with Name/DOP stamp, exact KB size, 300 DPI, and printable 4x6 or A4 sheets locally in your browser." />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 940px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .workspace { display: none; margin-top: 16px; }
+    .presets-label { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin: 14px 0 8px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .preset-btn { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.8rem; font-weight: 600; transition: all 0.2s; }
+    .preset-btn:hover, .preset-btn.active { border-color: var(--accent); color: #fff; background: var(--accent); }
+    .stage { width: 100%; height: 390px; max-height: 56vh; background: #0f172a; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; touch-action: none; }
+    .stage img { display: block; max-width: 100%; }
+    .face-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 16px; }
+    .t-btn { padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.8rem; font-weight: 600; }
+    .t-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .chk-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.79rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.9rem; background: var(--bg); color: var(--text); outline: none; }
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; }
+    .btn:hover { opacity: 0.92; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .output-grid { display: none; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 22px; }
+    .out-card { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+    .out-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .out-badge { padding: 3px 9px; border-radius: 999px; background: var(--success-bg); color: var(--success-text); font-size: 0.74rem; font-weight: 700; }
+    .out-preview { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; text-align: center; }
+    .out-preview img { max-width: 100%; max-height: 250px; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
+    .out-meta { font-size: 0.82rem; color: var(--muted); }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Passport &amp; Exam Photo Maker</h1>
+        <p>Create exact 300 DPI passport, visa, NEET/JEE/SSC photos &amp; signatures with Name/DOP stamp and printable 4×6 or A4 sheets. 100% private.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop your portrait or signature</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Supports JPG, PNG, WebP • Runs 100% locally in your browser</p>
+        <span class="drop-btn">Choose Photo</span>
+        <input type="file" id="fileInput" accept="image/*" />
+      </div>
+
+      <div class="workspace" id="workspace">
+        <div class="presets-label">1. Select Country or Exam Preset</div>
+        <div class="presets">
+          <button type="button" class="preset-btn active" data-w="413" data-h="531" data-pw="413" data-ph="531" data-kb="100" data-guide="1">India Passport (35×45mm)</button>
+          <button type="button" class="preset-btn" data-w="600" data-h="600" data-pw="600" data-ph="600" data-kb="240" data-guide="1">US Passport (2×2 in)</button>
+          <button type="button" class="preset-btn" data-w="413" data-h="531" data-pw="413" data-ph="531" data-kb="200" data-guide="1">UK / EU Visa</button>
+          <button type="button" class="preset-btn" data-w="413" data-h="531" data-pw="413" data-ph="531" data-kb="50" data-guide="1">NEET / JEE / CUET (50KB)</button>
+          <button type="button" class="preset-btn" data-w="350" data-h="450" data-pw="413" data-ph="531" data-kb="40" data-guide="1">SSC / UPSC / RRB (40KB)</button>
+          <button type="button" class="preset-btn" data-w="295" data-h="413" data-pw="295" data-ph="413" data-kb="50" data-guide="1">PAN Card (50KB)</button>
+          <button type="button" class="preset-btn" data-w="350" data-h="150" data-pw="413" data-ph="177" data-kb="20" data-guide="0">Signature (20KB)</button>
+        </div>
+
+        <div class="stage"><img id="cropImg" alt="Photo Workspace" /></div>
+
+        <div class="toolbar">
+          <button type="button" class="t-btn" id="zoomIn">🔍 +</button>
+          <button type="button" class="t-btn" id="zoomOut">🔎 −</button>
+          <button type="button" class="t-btn" id="rotL">↺ −90°</button>
+          <button type="button" class="t-btn" id="rotR">↻ +90°</button>
+          <button type="button" class="t-btn" id="resetBtn">⟲ Reset</button>
+          <label class="chk-pill"><input type="checkbox" id="showGuide" checked /> Head Guide</label>
+          <label class="chk-pill"><input type="checkbox" id="addBorder" /> Thin Border</label>
+        </div>
+
+        <div class="presets-label">2. Dimensions, KB Limit &amp; Studio Adjustments</div>
+        <div class="control-grid">
+          <div class="field"><label for="wInput">Width (px)</label><input type="number" id="wInput" value="413" min="50" max="3000" /></div>
+          <div class="field"><label for="hInput">Height (px)</label><input type="number" id="hInput" value="531" min="50" max="3000" /></div>
+          <div class="field"><label for="kbInput">Target Max Size (KB)</label><input type="number" id="kbInput" value="100" min="10" max="5000" /></div>
+          <div class="field"><label for="tiltInput">Straighten: <span id="tiltVal">0°</span></label><input type="range" id="tiltInput" min="-15" max="15" value="0" /></div>
+          <div class="field"><label for="brightInput">Brightness: <span id="brightVal">100</span>%</label><input type="range" id="brightInput" min="80" max="130" value="100" /></div>
+          <div class="field"><label for="contrastInput">Contrast: <span id="contrastVal">100</span>%</label><input type="range" id="contrastInput" min="80" max="130" value="100" /></div>
+        </div>
+
+        <div class="presets-label">3. Optional Name &amp; Date of Photo (For Exam Forms)</div>
+        <div class="control-grid">
+          <div class="field"><label for="candName">Candidate Name (Optional)</label><input type="text" id="candName" placeholder="e.g. RAHUL KUMAR" maxlength="36" /></div>
+          <div class="field"><label for="dopDate">Date of Photo — DOP (Optional)</label><input type="date" id="dopDate" /></div>
+          <div class="field">
+            <label for="sheetSize">Printable Sheet Paper</label>
+            <select id="sheetSize">
+              <option value="4x6">4×6 inch (1800×1200 — Lab Print)</option>
+              <option value="a4">A4 Paper (2480×3508 — Home Print)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="genBtn">Generate Photo &amp; Print Sheet</button>
+          <button type="button" class="btn btn-ghost" id="newBtn">New Photo</button>
+        </div>
+
+        <div class="output-grid" id="outputGrid">
+          <div class="out-card">
+            <div>
+              <div class="out-head"><strong>Single Digital Photo</strong><span class="out-badge">300 DPI Ready</span></div>
+              <div class="out-meta" id="singleMeta" style="margin:6px 0 10px;">-</div>
+              <div class="out-preview"><img id="singlePreview" alt="Digital Photo" /></div>
+            </div>
+            <a class="btn btn-success" id="dlSingle" download="passport-photo.jpg">Download Digital Photo</a>
+          </div>
+          <div class="out-card">
+            <div>
+              <div class="out-head"><strong>Printable Photo Sheet</strong><span class="out-badge" id="sheetBadge">8 Photos</span></div>
+              <div class="out-meta" id="sheetMeta" style="margin:6px 0 10px;">-</div>
+              <div class="out-preview"><img id="sheetPreview" alt="Print Sheet" /></div>
+            </div>
+            <a class="btn btn-success" id="dlSheet" download="passport-sheet-4x6.jpg">Download Print Sheet</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How to Create Official Passport &amp; Exam Photos Privately</h2>
+      <p>Your personal portraits and signatures are processed completely offline inside your browser tab—zero server uploads, zero storage.</p>
+      <ul>
+        <li><strong>Head &amp; Eye Alignment:</strong> Align the crown of your head inside the top oval and eyes near the horizontal line for clean passport framing.</li>
+        <li><strong>Exam Name &amp; DOP Strip:</strong> Add your uppercase name and Date of Photo in one click for NEET, SSC, Railway, and state board applications.</li>
+        <li><strong>Save Money with 4×6 Print Sheets:</strong> Download the 300 DPI printable sheet with cut lines and print 6–8 passport photos at standard photo print rates.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (isDark) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), workspace = $('workspace'), cropImg = $('cropImg');
+    const wInput = $('wInput'), hInput = $('hInput'), kbInput = $('kbInput'), tiltInput = $('tiltInput'), tiltVal = $('tiltVal');
+    const brightInput = $('brightInput'), brightVal = $('brightVal'), contrastInput = $('contrastInput'), contrastVal = $('contrastVal');
+    const showGuide = $('showGuide'), addBorder = $('addBorder'), candName = $('candName'), dopDate = $('dopDate'), sheetSize = $('sheetSize');
+    const genBtn = $('genBtn'), newBtn = $('newBtn'), outputGrid = $('outputGrid');
+    const singlePreview = $('singlePreview'), singleMeta = $('singleMeta'), dlSingle = $('dlSingle');
+    const sheetPreview = $('sheetPreview'), sheetMeta = $('sheetMeta'), sheetBadge = $('sheetBadge'), dlSheet = $('dlSheet');
+
+    let cropper = null, srcUrl = null, singleUrl = null, sheetUrl = null, origName = 'photo';
+    let baseRot = 0, tiltRot = 0, printW = 413, printH = 531, lastPrintCanvas = null;
+
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+    const toBlob = (c, q) => new Promise((res) => c.toBlob(res, 'image/jpeg', q));
+
+    async function setJpegDpi(blob, dpi = 300) {
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      if (buf.length > 18 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF && buf[3] === 0xE0 && buf[6] === 0x4A && buf[7] === 0x46) {
+        buf[13] = 1; buf[14] = (dpi >> 8) & 0xFF; buf[15] = dpi & 0xFF; buf[16] = (dpi >> 8) & 0xFF; buf[17] = dpi & 0xFF;
+        return new Blob([buf], { type: 'image/jpeg' });
+      }
+      return blob;
+    }
+
+    function applyFilterPreview() {
+      const f = `brightness(${brightInput.value}%) contrast(${contrastInput.value}%)`;
+      document.querySelectorAll('.cropper-view-box img, .cropper-canvas img').forEach((el) => { el.style.filter = f; });
+    }
+
+    function syncGuide() {
+      const g = document.getElementById('faceGuideSvg');
+      if (g) g.style.display = showGuide.checked ? 'block' : 'none';
+    }
+
+    function injectGuide() {
+      const box = document.querySelector('.cropper-crop-box');
+      if (!box || document.getElementById('faceGuideSvg')) return;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('id', 'faceGuideSvg');
+      svg.setAttribute('class', 'face-guide');
+      svg.setAttribute('viewBox', '0 0 100 128');
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.innerHTML = '<ellipse cx="50" cy="48" rx="26" ry="33" fill="none" stroke="rgba(56,189,248,0.85)" stroke-width="1.2" stroke-dasharray="3 2"/><line x1="18" y1="46" x2="82" y2="46" stroke="rgba(250,204,21,0.75)" stroke-width="0.9" stroke-dasharray="2 2"/><path d="M12 118 Q50 86 88 118" fill="none" stroke="rgba(56,189,248,0.7)" stroke-width="1.1" stroke-dasharray="3 2"/>';
+      box.appendChild(svg);
+      syncGuide();
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+    fileInput.addEventListener('change', (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); fileInput.value = ''; });
+
+    function loadFile(file) {
+      if (!file.type.startsWith('image/')) { alert('Please select a valid image file.'); return; }
+      if (typeof Cropper === 'undefined') { alert('Studio engine is loading. Please try again in a second.'); return; }
+      origName = file.name.replace(/\.[^/.]+$/, '');
+      if (cropper) { cropper.destroy(); cropper = null; }
+      if (srcUrl) URL.revokeObjectURL(srcUrl);
+      srcUrl = URL.createObjectURL(file);
+      baseRot = 0; tiltRot = 0; tiltInput.value = 0; tiltVal.textContent = '0°';
+      brightInput.value = 100; brightVal.textContent = '100'; contrastInput.value = 100; contrastVal.textContent = '100';
+      outputGrid.style.display = 'none';
+      dropZone.style.display = 'none';
+      workspace.style.display = 'block';
+
+      cropImg.onload = () => {
+        const w = parseInt(wInput.value) || 413, h = parseInt(hInput.value) || 531;
+        cropper = new Cropper(cropImg, {
+          aspectRatio: w / h, viewMode: 1, dragMode: 'move', autoCropArea: 0.85,
+          responsive: true, guides: true, center: true, toggleDragModeOnDblclick: false,
+          ready() { injectGuide(); applyFilterPreview(); }
+        });
+      };
+      cropImg.src = srcUrl;
+    }
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        wInput.value = btn.dataset.w; hInput.value = btn.dataset.h; kbInput.value = btn.dataset.kb;
+        printW = parseInt(btn.dataset.pw); printH = parseInt(btn.dataset.ph);
+        showGuide.checked = btn.dataset.guide === '1';
+        syncGuide();
+        if (cropper) cropper.setAspectRatio(parseInt(btn.dataset.w) / parseInt(btn.dataset.h));
+      });
+    });
+
+    function syncCustomRatio() {
+      const w = parseInt(wInput.value), h = parseInt(hInput.value);
+      if (w >= 50 && h >= 50) { printW = w; printH = h; if (cropper) cropper.setAspectRatio(w / h); }
+    }
+    wInput.addEventListener('change', syncCustomRatio);
+    hInput.addEventListener('change', syncCustomRatio);
+    showGuide.addEventListener('change', syncGuide);
+
+    $('zoomIn').addEventListener('click', () => cropper && cropper.zoom(0.12));
+    $('zoomOut').addEventListener('click', () => cropper && cropper.zoom(-0.12));
+    $('rotL').addEventListener('click', () => { if (!cropper) return; baseRot = (baseRot - 90) % 360; cropper.rotateTo(baseRot + tiltRot); });
+    $('rotR').addEventListener('click', () => { if (!cropper) return; baseRot = (baseRot + 90) % 360; cropper.rotateTo(baseRot + tiltRot); });
+    $('resetBtn').addEventListener('click', () => {
+      if (!cropper) return;
+      baseRot = 0; tiltRot = 0; tiltInput.value = 0; tiltVal.textContent = '0°';
+      brightInput.value = 100; brightVal.textContent = '100'; contrastInput.value = 100; contrastVal.textContent = '100';
+      cropper.reset(); applyFilterPreview();
+    });
+    tiltInput.addEventListener('input', () => { tiltRot = parseInt(tiltInput.value) || 0; tiltVal.textContent = `${tiltRot}°`; if (cropper) cropper.rotateTo(baseRot + tiltRot); });
+    brightInput.addEventListener('input', () => { brightVal.textContent = brightInput.value; applyFilterPreview(); });
+    contrastInput.addEventListener('input', () => { contrastVal.textContent = contrastInput.value; applyFilterPreview(); });
+    newBtn.addEventListener('click', () => { if (cropper) { cropper.destroy(); cropper = null; } workspace.style.display = 'none'; dropZone.style.display = 'block'; outputGrid.style.display = 'none'; });
+
+    function buildPhotoCanvas(raw, w, h, nameText, dopText, border) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+      const hasStrip = Boolean(nameText || dopText);
+      const barH = hasStrip ? Math.round(h * (nameText && dopText ? 0.17 : 0.12)) : 0;
+      const photoH = h - barH;
+
+      ctx.save();
+      ctx.filter = `brightness(${brightInput.value}%) contrast(${contrastInput.value}%)`;
+      const srcR = raw.width / raw.height, dstR = w / photoH;
+      let sx = 0, sy = 0, sw = raw.width, sh = raw.height;
+      if (srcR > dstR) { sw = raw.height * dstR; sx = (raw.width - sw) / 2; }
+      else { sh = raw.width / dstR; sy = (raw.height - sh) * 0.2; }
+      ctx.drawImage(raw, sx, sy, sw, sh, 0, 0, w, photoH);
+      ctx.restore();
+
+      if (hasStrip) {
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, photoH, w, barH);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = Math.max(1, w / 350);
+        ctx.beginPath(); ctx.moveTo(0, photoH); ctx.lineTo(w, photoH); ctx.stroke();
+        ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const drawFit = (txt, y, maxFs) => {
+          let fs = maxFs;
+          do { ctx.font = `700 ${fs}px Arial, sans-serif`; fs--; } while (ctx.measureText(txt).width > w * 0.92 && fs > 8);
+          ctx.fillText(txt, w / 2, y);
+        };
+        if (nameText && dopText) {
+          drawFit(nameText, photoH + barH * 0.34, Math.round(barH * 0.38));
+          drawFit(dopText, photoH + barH * 0.72, Math.round(barH * 0.34));
+        } else {
+          drawFit(nameText || dopText, photoH + barH * 0.52, Math.round(barH * 0.52));
+        }
+      }
+      if (border) {
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = Math.max(2, Math.round(w / 180));
+        ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+      }
+      return c;
+    }
+
+    async function renderPrintSheet() {
+      if (!lastPrintCanvas) return;
+      const isA4 = sheetSize.value === 'a4';
+      const sw = isA4 ? 2480 : 1800, sh = isA4 ? 3508 : 1200;
+      const pw = lastPrintCanvas.width, ph = lastPrintCanvas.height;
+      const cols = Math.max(1, Math.floor(sw / pw)), rows = Math.max(1, Math.floor(sh / ph));
+      const remX = sw - cols * pw, remY = sh - rows * ph;
+      const gapX = cols > 1 ? Math.min(20, Math.floor(remX / (cols + 1))) : 0;
+      const gapY = rows > 1 ? Math.min(20, Math.floor(remY / (rows + 1))) : 0;
+      const startX = Math.floor((sw - (cols * pw + (cols - 1) * gapX)) / 2);
+      const startY = Math.floor((sh - (rows * ph + (rows - 1) * gapY)) / 2);
+
+      const sc = document.createElement('canvas');
+      sc.width = sw; sc.height = sh;
+      const ctx = sc.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, sw, sh);
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          const x = startX + col * (pw + gapX), y = startY + r * (ph + gapY);
+          ctx.drawImage(lastPrintCanvas, x, y, pw, ph);
+          ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.strokeRect(x, y, pw, ph);
+        }
+      }
+      const rawSheet = await toBlob(sc, 0.94);
+      const dpiSheet = await setJpegDpi(rawSheet, 300);
+      if (sheetUrl) URL.revokeObjectURL(sheetUrl);
+      sheetUrl = URL.createObjectURL(dpiSheet);
+      sheetPreview.src = sheetUrl;
+      sheetBadge.textContent = `${cols * rows} Photos`;
+      sheetMeta.textContent = `${isA4 ? 'A4' : '4×6 inch'} (${sw}×${sh} px) • ${fmtSize(dpiSheet.size)}`;
+      dlSheet.href = sheetUrl;
+      dlSheet.download = `${origName}-sheet-${sheetSize.value}.jpg`;
+    }
+
+    sheetSize.addEventListener('change', renderPrintSheet);
+
+    genBtn.addEventListener('click', async () => {
+      if (!cropper) return;
+      genBtn.textContent = 'Generating...'; genBtn.disabled = true;
+
+      const w = Math.min(3000, Math.max(50, parseInt(wInput.value) || 413));
+      const h = Math.min(3000, Math.max(50, parseInt(hInput.value) || 531));
+      const maxKb = parseFloat(kbInput.value) || 0;
+      const nameTxt = candName.value.trim().toUpperCase();
+      const dopTxt = dopDate.value ? 'DOP: ' + dopDate.value.split('-').reverse().join('-') : '';
+
+      const raw = cropper.getCroppedCanvas({ maxWidth: 2400, maxHeight: 2400, fillColor: '#ffffff', imageSmoothingEnabled: true, imageSmoothingQuality: 'high' });
+      const singleCanvas = buildPhotoCanvas(raw, w, h, nameTxt, dopTxt, addBorder.checked);
+      lastPrintCanvas = buildPhotoCanvas(raw, printW, printH, nameTxt, dopTxt, addBorder.checked);
+
+      let blob = await toBlob(singleCanvas, 0.94);
+      if (maxKb && blob.size / 1024 > maxKb) {
+        let low = 0.08, high = 0.94;
+        for (let i = 0; i < 9; i++) {
+          const mid = (low + high) / 2;
+          const t = await toBlob(singleCanvas, mid);
+          if (t.size / 1024 <= maxKb) { blob = t; low = mid; }
+          else { high = mid; if (i === 8) blob = t; }
+        }
+      }
+      blob = await setJpegDpi(blob, 300);
+
+      if (singleUrl) URL.revokeObjectURL(singleUrl);
+      singleUrl = URL.createObjectURL(blob);
+      singlePreview.src = singleUrl;
+      singleMeta.textContent = `${w}×${h} px • ${fmtSize(blob.size)} (JPG, 300 DPI)`;
+      dlSingle.href = singleUrl;
+      dlSingle.download = `${origName}-${w}x${h}.jpg`;
+
+      await renderPrintSheet();
+      outputGrid.style.display = 'grid';
+      outputGrid.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      genBtn.textContent = 'Generate Photo & Print Sheet'; genBtn.disabled = false;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rotate & Flip Image (Bulk, Custom Angle & Straighten) — Creative North Labs</title>
+  <meta name="description" content="Rotate images by 90°, 180°, or any exact angle, straighten tilted photos with auto-crop, and flip horizontally or vertically in bulk. 100% private in your browser." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 920px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .workspace { display: none; margin-top: 16px; }
+    .stage-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 0.84rem; color: var(--muted); }
+    .dim-pill { padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.8rem; }
+    .stage { position: relative; min-height: 280px; max-height: 55vh; display: flex; align-items: center; justify-content: center; padding: 14px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background-image: linear-gradient(45deg, var(--surface-2) 25%, transparent 25%), linear-gradient(-45deg, var(--surface-2) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--surface-2) 75%), linear-gradient(-45deg, transparent 75%, var(--surface-2) 75%); background-size: 18px 18px; background-position: 0 0, 0 9px, 9px -9px, -9px 0; }
+    .stage canvas { max-width: 100%; max-height: 50vh; border-radius: 6px; box-shadow: 0 6px 22px rgba(0,0,0,0.16); display: block; }
+    .grid-overlay { position: absolute; inset: 0; pointer-events: none; display: none; background-image: linear-gradient(to right, rgba(37,99,235,0.35) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.35) 1px, transparent 1px); background-size: 33.33% 33.33%; }
+    .grid-overlay.show { display: block; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 16px; }
+    .t-btn { padding: 8px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.82rem; font-weight: 600; transition: all 0.2s; }
+    .t-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .chk-pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .angle-box { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    .angle-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .angle-controls { display: flex; align-items: center; gap: 6px; }
+    .angle-controls input[type="number"] { width: 76px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-weight: 700; text-align: center; }
+    .angle-box input[type="range"] { width: 100%; }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .field label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.9rem; background: var(--bg); color: var(--text); outline: none; }
+    .field input:disabled { opacity: 0.5; cursor: not-allowed; }
+    .color-row { display: flex; gap: 8px; align-items: center; }
+    .color-row input[type="color"] { width: 44px; height: 40px; padding: 3px; flex-shrink: 0; cursor: pointer; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .btn { padding: 11px 19px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .queue { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+    .q-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--bg); border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; flex-wrap: wrap; }
+    .q-item.active { border-color: var(--accent); background: var(--accent-soft); }
+    .q-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .q-thumb { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+    .q-name { font-weight: 700; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .q-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .q-right { display: flex; align-items: center; gap: 8px; }
+    .tag-pill { padding: 3px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 0.75rem; font-weight: 700; }
+    .rm-btn { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); display: grid; place-items: center; }
+    .rm-btn:hover { color: #e11d48; border-color: #e11d48; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Rotate &amp; Flip Image</h1>
+        <p>Rotate photos by 90°, 180°, or any exact angle, straighten tilted scans with auto-crop, and mirror flip in bulk. 100% private.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop one or multiple images</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Supports bulk JPG, PNG, WebP • Instant local processing</p>
+        <span class="drop-btn">Select Images</span>
+        <input type="file" id="fileInput" accept="image/*" multiple />
+      </div>
+
+      <div class="workspace" id="workspace">
+        <div class="stage-top">
+          <span id="activeName" style="font-weight:600;">Preview</span>
+          <span class="dim-pill" id="liveDims">0 × 0 px</span>
+        </div>
+
+        <div class="stage">
+          <canvas id="previewCanvas"></canvas>
+          <div class="grid-overlay" id="gridOverlay"></div>
+        </div>
+
+        <div class="toolbar">
+          <button type="button" class="t-btn" id="rotL">↺ 90° Left</button>
+          <button type="button" class="t-btn" id="rotR">↻ 90° Right</button>
+          <button type="button" class="t-btn" id="rot180">⟳ 180°</button>
+          <button type="button" class="t-btn" id="flipH">⇄ Flip H</button>
+          <button type="button" class="t-btn" id="flipV">⇅ Flip V</button>
+          <button type="button" class="t-btn" id="resetBtn">⟲ Reset</button>
+          <label class="chk-pill"><input type="checkbox" id="showGrid" /> Grid</label>
+          <label class="chk-pill" id="syncWrap" style="display:none;"><input type="checkbox" id="syncAll" checked /> Apply to All</label>
+        </div>
+
+        <div class="angle-box">
+          <div class="angle-head">
+            <strong style="font-size:0.86rem;">Custom Angle / Straighten (-180° to +180°)</strong>
+            <div class="angle-controls">
+              <button type="button" class="t-btn" id="nudgeL" style="padding:5px 9px;">−1°</button>
+              <input type="number" id="angleNum" value="0" min="-180" max="180" step="0.5" />
+              <button type="button" class="t-btn" id="nudgeR" style="padding:5px 9px;">+1°</button>
+              <button type="button" class="t-btn" id="nudgeZero" style="padding:5px 9px;">0°</button>
+            </div>
+          </div>
+          <input type="range" id="angleSlider" min="-180" max="180" step="0.5" value="0" />
+        </div>
+
+        <div class="control-grid">
+          <div class="field">
+            <label for="cornerMode">Custom Angle Corners</label>
+            <select id="cornerMode">
+              <option value="crop">Auto-Crop (Zero Blank Corners)</option>
+              <option value="expand">Expand Canvas (Keep Full Image)</option>
+            </select>
+          </div>
+          <div class="field" id="bgField">
+            <label for="bgMode">Corner Background</label>
+            <div class="color-row">
+              <select id="bgMode">
+                <option value="transparent">Transparent (PNG/WebP)</option>
+                <option value="color">Solid Color</option>
+              </select>
+              <input type="color" id="bgColor" value="#ffffff" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="formatSelect">Output Format</label>
+            <select id="formatSelect">
+              <option value="auto">Keep Original Format</option>
+              <option value="image/jpeg">JPG</option>
+              <option value="image/png">PNG (Lossless)</option>
+              <option value="image/webp">WebP (Compact)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="qualityInput">Quality: <span id="qualityVal">94</span>%</label>
+            <input type="range" id="qualityInput" min="30" max="100" value="94" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-success" id="dlBtn">Download Image</button>
+          <button type="button" class="btn btn-primary" id="dlZipBtn" style="display:none;">Download All (ZIP)</button>
+          <button type="button" class="btn btn-ghost" id="addMoreBtn">+ Add More</button>
+          <button type="button" class="btn btn-ghost" id="clearBtn">Clear All</button>
+        </div>
+
+        <div class="queue" id="queueList"></div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How Smart Rotation &amp; Straightening Works Privately</h2>
+      <p>Every rotation, mirror flip, and angle correction runs locally inside your browser using HTML5 Canvas—zero photos are ever uploaded to external servers.</p>
+      <ul>
+        <li><strong>Clean 90° &amp; Mirror Flips:</strong> Fix sideways phone photos or reverse mirror selfies in a single click without losing resolution.</li>
+        <li><strong>Smart Auto-Crop Straighten:</strong> Level tilted horizons or scanned documents with 0.5° accuracy while automatically trimming empty corner triangles.</li>
+        <li><strong>Bulk Mode with ZIP Export:</strong> Rotate an entire batch of photos together or customize each image individually before saving as one clean ZIP archive.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const d = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (d) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), workspace = $('workspace');
+    const previewCanvas = $('previewCanvas'), gridOverlay = $('gridOverlay'), activeName = $('activeName'), liveDims = $('liveDims');
+    const angleSlider = $('angleSlider'), angleNum = $('angleNum'), cornerMode = $('cornerMode');
+    const bgMode = $('bgMode'), bgColor = $('bgColor'), formatSelect = $('formatSelect'), qualityInput = $('qualityInput'), qualityVal = $('qualityVal');
+    const showGrid = $('showGrid'), syncAll = $('syncAll'), syncWrap = $('syncWrap');
+    const dlBtn = $('dlBtn'), dlZipBtn = $('dlZipBtn'), queueList = $('queueList');
+
+    let items = [], activeIdx = 0;
+    const esc = (s) => s.replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const normAngle = (a) => { let r = ((a + 180) % 360 + 360) % 360 - 180; return Math.round((r === -180 ? 180 : r) * 10) / 10; };
+    const loadImg = (u) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
+    const toBlob = (c, fmt, q) => new Promise((res) => c.toBlob((b) => res(b), fmt, q));
+
+    function getMime(it) {
+      if (formatSelect.value !== 'auto') return formatSelect.value;
+      return ['image/jpeg', 'image/png', 'image/webp'].includes(it.file.type) ? it.file.type : 'image/png';
+    }
+
+    function calcSize(w, h, angle, autoCrop) {
+      const qSteps = Math.round(angle / 90);
+      const rem = angle - qSteps * 90;
+      const bw = Math.abs(qSteps) % 2 === 1 ? h : w;
+      const bh = Math.abs(qSteps) % 2 === 1 ? w : h;
+      if (Math.abs(rem) < 0.01) return { outW: bw, outH: bh };
+      const rad = Math.abs(rem) * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
+      if (autoCrop) {
+        const z = c + Math.max(bw / bh, bh / bw) * s;
+        return { outW: Math.max(1, Math.round(bw / z)), outH: Math.max(1, Math.round(bh / z)) };
+      }
+      return { outW: Math.max(1, Math.round(bw * c + bh * s)), outH: Math.max(1, Math.round(bw * s + bh * c)) };
+    }
+
+    function renderToCanvas(it, targetCanvas, previewMax = 0) {
+      const { outW, outH } = calcSize(it.w, it.h, it.angle, it.autoCrop);
+      const scale = previewMax && Math.max(outW, outH) > previewMax ? previewMax / Math.max(outW, outH) : 1;
+      const cw = Math.max(1, Math.round(outW * scale)), ch = Math.max(1, Math.round(outH * scale));
+      const c = targetCanvas || document.createElement('canvas');
+      c.width = cw; c.height = ch;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      const fmt = getMime(it);
+      if (fmt === 'image/jpeg' || (!it.autoCrop && bgMode.value === 'color')) {
+        ctx.fillStyle = bgColor.value || '#ffffff';
+        ctx.fillRect(0, 0, cw, ch);
+      }
+      ctx.save();
+      ctx.translate(cw / 2, ch / 2);
+      ctx.rotate(it.angle * Math.PI / 180);
+      ctx.scale(it.fx, it.fy);
+      ctx.drawImage(it.img, (-it.w * scale) / 2, (-it.h * scale) / 2, it.w * scale, it.h * scale);
+      ctx.restore();
+      return { canvas: c, outW, outH };
+    }
+
+    function updateUI() {
+      if (!items.length) { workspace.style.display = 'none'; dropZone.style.display = 'block'; return; }
+      if (activeIdx >= items.length) activeIdx = items.length - 1;
+      const cur = items[activeIdx];
+      syncWrap.style.display = items.length > 1 ? 'inline-flex' : 'none';
+      dlZipBtn.style.display = items.length > 1 ? 'inline-flex' : 'none';
+      dlBtn.textContent = items.length > 1 ? 'Download Current' : 'Download Image';
+      angleSlider.value = cur.angle;
+      angleNum.value = cur.angle;
+      cornerMode.value = cur.autoCrop ? 'crop' : 'expand';
+      bgColor.style.display = bgMode.value === 'color' || formatSelect.value === 'image/jpeg' ? 'block' : 'none';
+      const isPng = formatSelect.value === 'image/png';
+      qualityInput.disabled = isPng;
+      qualityVal.textContent = isPng ? 'Lossless' : qualityInput.value;
+
+      const { outW, outH } = renderToCanvas(cur, previewCanvas, 720);
+      activeName.textContent = items.length > 1 ? `Editing (${activeIdx + 1}/${items.length}): ${cur.file.name}` : cur.file.name;
+      liveDims.textContent = `${outW} × ${outH} px`;
+
+      queueList.innerHTML = '';
+      if (items.length > 1) {
+        items.forEach((it, idx) => {
+          const div = document.createElement('div');
+          div.className = 'q-item' + (idx === activeIdx ? ' active' : '');
+          div.dataset.idx = idx;
+          const badge = `${it.angle}°${it.fx < 0 ? ' ⇄' : ''}${it.fy < 0 ? ' ⇅' : ''}`;
+          div.innerHTML = `
+            <div class="q-left">
+              <img class="q-thumb" src="${it.thumb}" alt="thumb" />
+              <div style="min-width:0;">
+                <div class="q-name">${esc(it.file.name)}</div>
+                <div class="q-sub">${it.w}×${it.h} px • ${it.autoCrop ? 'Auto-Crop' : 'Expand'}</div>
+              </div>
+            </div>
+            <div class="q-right">
+              <span class="tag-pill">${badge}</span>
+              <button type="button" class="rm-btn" data-rm="${idx}" aria-label="Remove">×</button>
+            </div>`;
+          queueList.appendChild(div);
+        });
+      }
+    }
+
+    function applyEdit(fn) {
+      const targets = (items.length > 1 && syncAll.checked) ? items : [items[activeIdx]];
+      targets.forEach((it) => it && fn(it));
+      updateUI();
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    $('addMoreBtn').addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); addFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+
+    async function addFiles(files) {
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith('image/')) continue;
+        const thumb = URL.createObjectURL(file);
+        try {
+          const img = await loadImg(thumb);
+          items.push({ file, img, thumb, w: img.naturalWidth, h: img.naturalHeight, angle: 0, fx: 1, fy: 1, autoCrop: true });
+        } catch { URL.revokeObjectURL(thumb); }
+      }
+      if (items.length) { dropZone.style.display = 'none'; workspace.style.display = 'block'; updateUI(); }
+    }
+
+    $('rotL').addEventListener('click', () => applyEdit((it) => { it.angle = normAngle(it.angle - 90); }));
+    $('rotR').addEventListener('click', () => applyEdit((it) => { it.angle = normAngle(it.angle + 90); }));
+    $('rot180').addEventListener('click', () => applyEdit((it) => { it.angle = normAngle(it.angle + 180); }));
+    $('flipH').addEventListener('click', () => applyEdit((it) => { it.fx = -it.fx; it.angle = normAngle(-it.angle); }));
+    $('flipV').addEventListener('click', () => applyEdit((it) => { it.fy = -it.fy; it.angle = normAngle(-it.angle); }));
+    $('resetBtn').addEventListener('click', () => applyEdit((it) => { it.angle = 0; it.fx = 1; it.fy = 1; it.autoCrop = true; }));
+    $('nudgeL').addEventListener('click', () => applyEdit((it) => { it.angle = normAngle(it.angle - 1); }));
+    $('nudgeR').addEventListener('click', () => applyEdit((it) => { it.angle = normAngle(it.angle + 1); }));
+    $('nudgeZero').addEventListener('click', () => applyEdit((it) => { it.angle = 0; }));
+    angleSlider.addEventListener('input', () => applyEdit((it) => { it.angle = parseFloat(angleSlider.value) || 0; }));
+    angleNum.addEventListener('input', () => { const v = parseFloat(angleNum.value); if (!isNaN(v)) applyEdit((it) => { it.angle = Math.max(-180, Math.min(180, v)); }); });
+    cornerMode.addEventListener('change', () => applyEdit((it) => { it.autoCrop = cornerMode.value === 'crop'; }));
+    bgMode.addEventListener('change', updateUI);
+    bgColor.addEventListener('input', updateUI);
+    formatSelect.addEventListener('change', updateUI);
+    qualityInput.addEventListener('input', updateUI);
+    showGrid.addEventListener('change', () => gridOverlay.classList.toggle('show', showGrid.checked));
+
+    queueList.addEventListener('click', (e) => {
+      if (e.target.dataset.rm !== undefined) {
+        const idx = parseInt(e.target.dataset.rm);
+        URL.revokeObjectURL(items[idx].thumb);
+        items.splice(idx, 1);
+        updateUI();
+        return;
+      }
+      const card = e.target.closest('.q-item');
+      if (card) { activeIdx = parseInt(card.dataset.idx); updateUI(); }
+    });
+
+    $('clearBtn').addEventListener('click', () => {
+      items.forEach((it) => URL.revokeObjectURL(it.thumb));
+      items = []; activeIdx = 0; updateUI();
+    });
+
+    async function exportItem(it) {
+      let fmt = getMime(it);
+      const { canvas } = renderToCanvas(it, null, 0);
+      const q = parseInt(qualityInput.value) / 100;
+      let blob = await toBlob(canvas, fmt, fmt === 'image/png' ? undefined : q);
+      if (!blob) { fmt = 'image/png'; blob = await toBlob(canvas, fmt); }
+      const ext = fmt.split('/')[1].replace('jpeg', 'jpg');
+      return { blob, name: it.file.name.replace(/\.[^/.]+$/, '') + '-rotated.' + ext };
+    }
+
+    dlBtn.addEventListener('click', async () => {
+      const cur = items[activeIdx];
+      if (!cur) return;
+      dlBtn.disabled = true; dlBtn.textContent = 'Exporting...';
+      const { blob, name } = await exportItem(cur);
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = u; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 3000);
+      dlBtn.disabled = false; updateUI();
+    });
+
+    dlZipBtn.addEventListener('click', async () => {
+      if (items.length < 2) return;
+      dlZipBtn.disabled = true;
+      if (typeof JSZip !== 'undefined') {
+        const zip = new JSZip(), used = {};
+        for (let i = 0; i < items.length; i++) {
+          dlZipBtn.textContent = `Processing ${i + 1}/${items.length}...`;
+          let { blob, name } = await exportItem(items[i]);
+          if (used[name]) { used[name]++; name = name.replace(/(\.[^.]+)$/, `-${used[name]}$1`); } else { used[name] = 1; }
+          zip.file(name, blob);
+        }
+        const zBlob = await zip.generateAsync({ type: 'blob' });
+        const u = URL.createObjectURL(zBlob);
+        const a = document.createElement('a'); a.href = u; a.download = 'creative-north-rotated.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 3000);
+      } else {
+        for (const it of items) {
+          const { blob, name } = await exportItem(it);
+          const u = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = u; a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(u), 3000);
+        }
+      }
+      dlZipBtn.textContent = 'Download All (ZIP)'; dlZipBtn.disabled = false;
+    });
+  </script>
+</body>
+</html>

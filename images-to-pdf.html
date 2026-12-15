@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Images to PDF Converter (A4, Scan Filter & Smart Compression) — Creative North Labs</title>
+  <meta name="description" content="Convert JPG, PNG, WebP, and photos into a clean A4, Letter, or borderless PDF locally in your browser. Reorder, rotate, apply scan filters, and add page numbers privately." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 950px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .err-bar { display: none; margin-top: 14px; padding: 11px 14px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-size: 0.86rem; font-weight: 600; }
+    .workspace { display: none; margin-top: 18px; }
+    .top-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .summary-pill { padding: 5px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.82rem; font-weight: 700; }
+    .sort-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mini-btn { padding: 7px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+    .mini-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .img-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; max-height: 410px; overflow-y: auto; padding-right: 2px; }
+    .img-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background: var(--bg); border: 1.5px solid var(--border); border-radius: 12px; flex-wrap: wrap; transition: border-color 0.2s, opacity 0.2s; }
+    .img-card.dragging { opacity: 0.45; border-style: dashed; border-color: var(--accent); }
+    .img-card.over { border-color: var(--accent); background: var(--accent-soft); }
+    .card-left { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+    .order-num { width: 25px; height: 25px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 0.76rem; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
+    .thumb-wrap { width: 52px; height: 52px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
+    .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s, filter 0.2s; }
+    .img-meta { min-width: 0; flex: 1; }
+    .img-name { font-weight: 700; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px; }
+    .img-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .card-controls { display: flex; align-items: center; gap: 6px; }
+    .ic-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.85rem; font-weight: 700; display: grid; place-items: center; cursor: pointer; }
+    .ic-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .ic-btn.rm:hover { border-color: #e11d48; color: #e11d48; }
+    .panel { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 16px; }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+    .field label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.88rem; background: var(--surface); color: var(--text); outline: none; }
+    .field select:disabled { opacity: 0.5; cursor: not-allowed; }
+    .chk-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .chk-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .prog-wrap { display: none; margin: 14px 0; }
+    .prog-track { width: 100%; height: 9px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
+    .prog-text { font-size: 0.8rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; cursor: pointer; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .result-card { display: none; margin-top: 20px; padding: 16px; border-radius: 14px; background: var(--bg); border: 1.5px solid #16a34a; }
+    .res-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .res-badge { padding: 4px 10px; border-radius: 999px; background: var(--success-bg); color: var(--success-text); font-size: 0.78rem; font-weight: 700; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Images to PDF</h1>
+        <p>Turn multiple JPG, PNG, WebP, or photographed notes into a print-ready A4, Letter, or borderless PDF locally in your browser. Zero uploads.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop one or multiple images</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Supports JPG, PNG, WebP, BMP, GIF, SVG • 100% Client-Side Privacy</p>
+        <span class="drop-btn">Select Images</span>
+        <input type="file" id="fileInput" accept="image/*" multiple />
+      </div>
+
+      <div class="err-bar" id="errBar"></div>
+
+      <div class="workspace" id="workspace">
+        <div class="top-bar">
+          <span class="summary-pill" id="summaryPill">0 images</span>
+          <div class="sort-group">
+            <button type="button" class="mini-btn" id="rotAllBtn">↻ Rotate All</button>
+            <button type="button" class="mini-btn" id="sortAZ">Sort A&rarr;Z</button>
+            <button type="button" class="mini-btn" id="sortZA">Sort Z&rarr;A</button>
+            <button type="button" class="mini-btn" id="sortRev">Reverse</button>
+          </div>
+        </div>
+
+        <div class="img-list" id="imgList"></div>
+
+        <div class="panel">
+          <div class="control-grid">
+            <div class="field">
+              <label for="outName">Output PDF Name</label>
+              <input type="text" id="outName" value="images-to-pdf.pdf" maxlength="80" />
+            </div>
+            <div class="field">
+              <label for="pageSize">Page Size</label>
+              <select id="pageSize">
+                <option value="a4">A4 (210 × 297 mm)</option>
+                <option value="letter">US Letter (8.5 × 11 in)</option>
+                <option value="legal">Legal (8.5 × 14 in)</option>
+                <option value="fit">Fit to Image (Zero Borders)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="orientMode">Page Orientation</label>
+              <select id="orientMode">
+                <option value="auto">Auto (Match Each Image)</option>
+                <option value="portrait">Portrait (Vertical)</option>
+                <option value="landscape">Landscape (Horizontal)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="marginMode">Page Margins</label>
+              <select id="marginMode">
+                <option value="22">Small Margin (8 mm)</option>
+                <option value="0">No Margin (Edge-to-Edge)</option>
+                <option value="42">Normal Margin (15 mm)</option>
+                <option value="68">Wide Margin (24 mm)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fitMode">Image Placement</label>
+              <select id="fitMode">
+                <option value="contain">Contain (Keep Full Image)</option>
+                <option value="cover">Fill Page (Crop to Fit)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="qualMode">Quality &amp; File Size</label>
+              <select id="qualMode">
+                <option value="balanced">Balanced (150 DPI — Recommended)</option>
+                <option value="high">High Print (300 DPI)</option>
+                <option value="compact">Compact Web (Smallest KB)</option>
+                <option value="png">Lossless PNG (Sharp Diagrams)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="scanFilter">Document Scan Filter</label>
+              <select id="scanFilter">
+                <option value="none">Original Colors</option>
+                <option value="enhance">Enhance Clarity (Notes/Docs)</option>
+                <option value="bw">B&amp;W Document Scan</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="numMode">Auto Page Numbers</label>
+              <select id="numMode">
+                <option value="none">No Page Numbers</option>
+                <option value="center">Bottom Center (1 / N)</option>
+                <option value="right">Bottom Right (Page 1 of N)</option>
+              </select>
+            </div>
+          </div>
+          <div class="chk-row">
+            <label class="chk-pill"><input type="checkbox" id="addBorder" /> Add Subtle Image Border</label>
+          </div>
+        </div>
+
+        <div class="prog-wrap" id="progWrap">
+          <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+          <div class="prog-text" id="progText">Building PDF...</div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="buildBtn">Create PDF</button>
+          <button type="button" class="btn btn-ghost" id="addMoreBtn">+ Add More Images</button>
+          <button type="button" class="btn btn-ghost" id="clearBtn">Clear All</button>
+        </div>
+
+        <div class="result-card" id="resultCard">
+          <div class="res-top">
+            <div>
+              <strong id="resTitle" style="font-size:0.96rem;">images-to-pdf.pdf</strong>
+              <div id="resMeta" style="font-size:0.82rem;color:var(--muted);margin-top:2px;">-</div>
+            </div>
+            <span class="res-badge">PDF Ready</span>
+          </div>
+          <div class="actions">
+            <a class="btn btn-success" id="dlBtn" download="images-to-pdf.pdf">Download PDF</a>
+            <a class="btn btn-ghost" id="previewBtn" target="_blank" rel="noopener">Preview PDF</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How Smart Browser-Based Image to PDF Conversion Works</h2>
+      <p>Every image is scaled, filtered, and packed into a standard PDF locally on your phone or computer—your personal photos, notes, and ID scans never leave your device.</p>
+      <ul>
+        <li><strong>Smart Auto-Orientation:</strong> Automatically matches Portrait or Landscape pages to each photo so wide screenshots and tall documents always look natural.</li>
+        <li><strong>Instant Document Scan Filter:</strong> Turn dimly lit phone photos of handwritten notes or printed forms into crisp high-contrast or B&amp;W scan pages.</li>
+        <li><strong>Balanced Compression:</strong> Keeps multi-page assignments and exam uploads lightweight without sacrificing text sharpness.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const d = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (d) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), errBar = $('errBar'), workspace = $('workspace');
+    const summaryPill = $('summaryPill'), imgList = $('imgList'), outName = $('outName');
+    const pageSize = $('pageSize'), orientMode = $('orientMode'), marginMode = $('marginMode'), fitMode = $('fitMode');
+    const qualMode = $('qualMode'), scanFilter = $('scanFilter'), numMode = $('numMode'), addBorder = $('addBorder');
+    const progWrap = $('progWrap'), progFill = $('progFill'), progText = $('progText'), buildBtn = $('buildBtn');
+    const resultCard = $('resultCard'), resTitle = $('resTitle'), resMeta = $('resMeta'), dlBtn = $('dlBtn'), previewBtn = $('previewBtn');
+
+    let items = [], dragIdx = -1, outUrl = null;
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const showErr = (m) => { errBar.textContent = m; errBar.style.display = m ? 'block' : 'none'; };
+    const loadImg = (u) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
+    const getFilterCss = () => scanFilter.value === 'enhance' ? 'contrast(1.22) brightness(1.06) saturate(1.08)' : scanFilter.value === 'bw' ? 'grayscale(100%) contrast(1.45) brightness(1.08)' : 'none';
+
+    function syncOptionState() {
+      const isFit = pageSize.value === 'fit';
+      orientMode.disabled = isFit;
+      marginMode.disabled = isFit;
+      fitMode.disabled = isFit;
+    }
+    pageSize.addEventListener('change', syncOptionState);
+
+    function renderList() {
+      imgList.innerHTML = '';
+      if (!items.length) { workspace.style.display = 'none'; dropZone.style.display = 'block'; resultCard.style.display = 'none'; return; }
+      const totalBytes = items.reduce((s, it) => s + it.file.size, 0);
+      summaryPill.textContent = `${items.length} image(s) • ${fmtSize(totalBytes)}`;
+      const fCss = getFilterCss();
+
+      items.forEach((it, idx) => {
+        const div = document.createElement('div');
+        div.className = 'img-card';
+        div.draggable = true;
+        div.dataset.idx = idx;
+        div.innerHTML = `
+          <div class="card-left">
+            <span class="order-num">${idx + 1}</span>
+            <div class="thumb-wrap"><img src="${it.thumb}" alt="Page ${idx + 1}" style="transform:rotate(${it.rot}deg);filter:${fCss};" /></div>
+            <div class="img-meta">
+              <div class="img-name" title="${esc(it.file.name)}">${esc(it.file.name)}</div>
+              <div class="img-sub">${it.w}×${it.h} px &bull; ${fmtSize(it.file.size)}${it.rot ? ` &bull; ${it.rot}°` : ''}</div>
+            </div>
+          </div>
+          <div class="card-controls">
+            <button type="button" class="ic-btn" data-rot="${it.id}" title="Rotate 90°">↻</button>
+            <button type="button" class="ic-btn" data-up="${idx}" title="Move Up" ${idx === 0 ? 'disabled style="opacity:0.4"' : ''}>↑</button>
+            <button type="button" class="ic-btn" data-dn="${idx}" title="Move Down" ${idx === items.length - 1 ? 'disabled style="opacity:0.4"' : ''}>↓</button>
+            <button type="button" class="ic-btn rm" data-rm="${it.id}" title="Remove">×</button>
+          </div>`;
+        imgList.appendChild(div);
+      });
+    }
+
+    scanFilter.addEventListener('change', renderList);
+    dropZone.addEventListener('click', () => fileInput.click());
+    $('addMoreBtn').addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); addFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+
+    async function addFiles(files) {
+      showErr('');
+      const skipped = [];
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith('image/')) continue;
+        const thumb = URL.createObjectURL(file);
+        try {
+          const img = await loadImg(thumb);
+          items.push({ id: Math.random().toString(36).slice(2), file, thumb, w: img.naturalWidth || img.width, h: img.naturalHeight || img.height, rot: 0 });
+        } catch {
+          URL.revokeObjectURL(thumb);
+          skipped.push(file.name);
+        }
+      }
+      if (skipped.length) showErr(`Skipped unsupported or unreadable image(s): ${skipped.join(', ')}`);
+      if (items.length) { dropZone.style.display = 'none'; workspace.style.display = 'block'; resultCard.style.display = 'none'; renderList(); }
+    }
+
+    imgList.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t.dataset.rm) {
+        const idx = items.findIndex((x) => x.id === t.dataset.rm);
+        if (idx > -1) { URL.revokeObjectURL(items[idx].thumb); items.splice(idx, 1); renderList(); }
+        return;
+      }
+      if (t.dataset.rot) { const it = items.find((x) => x.id === t.dataset.rot); if (it) { it.rot = (it.rot + 90) % 360; renderList(); } return; }
+      if (t.dataset.up !== undefined) { const i = parseInt(t.dataset.up); if (i > 0) { [items[i - 1], items[i]] = [items[i], items[i - 1]]; renderList(); } return; }
+      if (t.dataset.dn !== undefined) { const i = parseInt(t.dataset.dn); if (i < items.length - 1) { [items[i], items[i + 1]] = [items[i + 1], items[i]]; renderList(); } return; }
+    });
+
+    imgList.addEventListener('dragstart', (e) => { const c = e.target.closest('.img-card'); if (!c) return; dragIdx = parseInt(c.dataset.idx); c.classList.add('dragging'); });
+    imgList.addEventListener('dragover', (e) => {
+      e.preventDefault(); const c = e.target.closest('.img-card');
+      document.querySelectorAll('.img-card.over').forEach((x) => x.classList.remove('over'));
+      if (c && parseInt(c.dataset.idx) !== dragIdx) c.classList.add('over');
+    });
+    imgList.addEventListener('drop', (e) => {
+      e.preventDefault(); const c = e.target.closest('.img-card');
+      document.querySelectorAll('.img-card.over').forEach((x) => x.classList.remove('over'));
+      if (!c || dragIdx < 0) return;
+      const to = parseInt(c.dataset.idx);
+      if (to !== dragIdx) { const [m] = items.splice(dragIdx, 1); items.splice(to, 0, m); renderList(); }
+      dragIdx = -1;
+    });
+    imgList.addEventListener('dragend', () => { dragIdx = -1; document.querySelectorAll('.img-card.dragging, .img-card.over').forEach((x) => x.classList.remove('dragging', 'over')); });
+
+    $('rotAllBtn').addEventListener('click', () => { items.forEach((it) => { it.rot = (it.rot + 90) % 360; }); renderList(); });
+    $('sortAZ').addEventListener('click', () => { items.sort((a, b) => a.file.name.localeCompare(b.file.name)); renderList(); });
+    $('sortZA').addEventListener('click', () => { items.sort((a, b) => b.file.name.localeCompare(a.file.name)); renderList(); });
+    $('sortRev').addEventListener('click', () => { items.reverse(); renderList(); });
+    $('clearBtn').addEventListener('click', () => {
+      items.forEach((it) => URL.revokeObjectURL(it.thumb));
+      items = []; showErr('');
+      if (outUrl) { URL.revokeObjectURL(outUrl); outUrl = null; }
+      renderList();
+    });
+
+    buildBtn.addEventListener('click', async () => {
+      showErr('');
+      if (!items.length) return;
+      if (typeof PDFLib === 'undefined') { showErr('PDF engine is still loading. Please try again in a second.'); return; }
+
+      buildBtn.disabled = true; buildBtn.textContent = 'Creating PDF...';
+      progWrap.style.display = 'block'; resultCard.style.display = 'none';
+      progFill.style.width = '6%'; progText.textContent = 'Preparing document...';
+
+      try {
+        const { PDFDocument, StandardFonts, rgb } = PDFLib;
+        const pdfDoc = await PDFDocument.create();
+        pdfDoc.setProducer('Creative North Labs');
+        pdfDoc.setCreator('Creative North Labs Images to PDF');
+
+        const dimsMap = { a4: [595.28, 841.89], letter: [612, 792], legal: [612, 1008] };
+        const qPreset = { high: { maxPx: 2600, q: 0.92, png: false }, balanced: { maxPx: 1700, q: 0.80, png: false }, compact: { maxPx: 1150, q: 0.62, png: false }, png: { maxPx: 2200, q: 1, png: true } }[qualMode.value];
+        const fCss = getFilterCss();
+        const isFit = pageSize.value === 'fit';
+        const margin = isFit ? 0 : parseInt(marginMode.value, 10);
+        const font = numMode.value !== 'none' ? await pdfDoc.embedFont(StandardFonts.Helvetica) : null;
+
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          progFill.style.width = `${Math.round(((i + 0.5) / items.length) * 88)}%`;
+          progText.textContent = `Processing image ${i + 1} of ${items.length}...`;
+
+          const img = await loadImg(it.thumb);
+          const sc0 = qPreset.maxPx && Math.max(it.w, it.h) > qPreset.maxPx ? qPreset.maxPx / Math.max(it.w, it.h) : 1;
+          const dw = Math.max(1, Math.round(it.w * sc0)), dh = Math.max(1, Math.round(it.h * sc0));
+          const swap = it.rot === 90 || it.rot === 270;
+          const cw = swap ? dh : dw, ch = swap ? dw : dh;
+
+          const c = document.createElement('canvas');
+          c.width = cw; c.height = ch;
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+          ctx.save();
+          if (fCss !== 'none') ctx.filter = fCss;
+          ctx.translate(cw / 2, ch / 2);
+          ctx.rotate((it.rot * Math.PI) / 180);
+          ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+          ctx.restore();
+
+          let pw, ph;
+          if (isFit) {
+            const fac = Math.max(cw, ch) > 1100 ? 841.89 / Math.max(cw, ch) : 0.75;
+            pw = Math.max(72, cw * fac); ph = Math.max(72, ch * fac);
+          } else {
+            let [bw0, bh0] = dimsMap[pageSize.value];
+            const makeLand = orientMode.value === 'landscape' || (orientMode.value === 'auto' && cw > ch);
+            pw = makeLand ? bh0 : bw0; ph = makeLand ? bw0 : bh0;
+          }
+
+          const footerPad = (!isFit && numMode.value !== 'none') ? 16 : 0;
+          const boxW = Math.max(20, pw - margin * 2);
+          const boxH = Math.max(20, ph - margin * 2 - footerPad);
+          let outCanvas = c;
+
+          if (!isFit && fitMode.value === 'cover') {
+            const srcR = cw / ch, dstR = boxW / boxH;
+            let sx = 0, sy = 0, sw = cw, sh = ch;
+            if (srcR > dstR) { sw = Math.round(ch * dstR); sx = Math.round((cw - sw) / 2); }
+            else { sh = Math.round(cw / dstR); sy = Math.round((ch - sh) / 2); }
+            const cc = document.createElement('canvas');
+            cc.width = Math.max(1, sw); cc.height = Math.max(1, sh);
+            cc.getContext('2d').drawImage(c, sx, sy, sw, sh, 0, 0, cc.width, cc.height);
+            outCanvas = cc;
+          }
+
+          const mime = qPreset.png ? 'image/png' : 'image/jpeg';
+          const blob = await new Promise((res) => outCanvas.toBlob(res, mime, qPreset.png ? undefined : qPreset.q));
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          const embedded = qPreset.png ? await pdfDoc.embedPng(bytes) : await pdfDoc.embedJpg(bytes);
+
+          const page = pdfDoc.addPage([pw, ph]);
+          const drawSc = isFit ? 1 : Math.min(boxW / outCanvas.width, boxH / outCanvas.height);
+          const drawW = isFit ? pw : outCanvas.width * drawSc;
+          const drawH = isFit ? ph : outCanvas.height * drawSc;
+          const x = isFit ? 0 : margin + (boxW - drawW) / 2;
+          const y = isFit ? 0 : margin + footerPad + (boxH - drawH) / 2;
+          page.drawImage(embedded, { x, y, width: drawW, height: drawH });
+
+          if (addBorder.checked && !isFit) {
+            page.drawRectangle({ x, y, width: drawW, height: drawH, borderColor: rgb(0.75, 0.78, 0.84), borderWidth: 0.8 });
+          }
+          if (font) {
+            const lbl = numMode.value === 'center' ? `${i + 1} / ${items.length}` : `Page ${i + 1} of ${items.length}`;
+            const tw = font.widthOfTextAtSize(lbl, 10);
+            const tx = numMode.value === 'center' ? (pw - tw) / 2 : pw - tw - Math.max(18, margin);
+            page.drawText(lbl, { x: tx, y: 12, size: 10, font, color: rgb(0.28, 0.33, 0.42) });
+          }
+
+          c.width = 0; c.height = 0;
+          if (outCanvas !== c) { outCanvas.width = 0; outCanvas.height = 0; }
+        }
+
+        progFill.style.width = '96%'; progText.textContent = 'Finalizing PDF...';
+        const pdfBytes = await pdfDoc.save();
+        const pdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+        if (outUrl) URL.revokeObjectURL(outUrl);
+        outUrl = URL.createObjectURL(pdfBlob);
+
+        let cleanName = (outName.value.trim() || 'images-to-pdf').replace(/[\\/:*?"<>|]/g, '-');
+        if (!cleanName.toLowerCase().endsWith('.pdf')) cleanName += '.pdf';
+
+        const origTotal = items.reduce((s, it) => s + it.file.size, 0);
+        resTitle.textContent = cleanName;
+        resMeta.textContent = `${items.length} page(s) • Input: ${fmtSize(origTotal)} → PDF: ${fmtSize(pdfBlob.size)}`;
+        dlBtn.href = outUrl; dlBtn.download = cleanName;
+        previewBtn.href = outUrl;
+        progFill.style.width = '100%'; progText.textContent = 'Done!';
+        resultCard.style.display = 'block';
+        resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        console.error(err);
+        showErr('Could not create PDF. Please verify your images and try again.');
+      } finally {
+        buildBtn.disabled = false; buildBtn.textContent = 'Create PDF';
+        setTimeout(() => { progWrap.style.display = 'none'; }, 700);
+      }
+    });
+
+    syncOptionState();
+  </script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://creative-north-labs.reachedhome123.workers.dev/sitemap.xml

@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Watermark PDF Online (Text, Logo, Tiled & Live Preview) — Creative North Labs</title>
+  <meta name="description" content="Stamp custom text, Hindi/Unicode labels, transparent logos, or diagonal anti-theft tiles across PDF pages locally in your browser. Includes live preview, cover skip, and bulk ZIP export." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 980px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .err-bar { display: none; margin-top: 14px; padding: 11px 14px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-size: 0.86rem; font-weight: 600; }
+    .workspace { display: none; margin-top: 16px; }
+    .file-tabs { display: none; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 12px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+    .f-tab { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 9px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.8rem; font-weight: 700; cursor: pointer; max-width: 240px; }
+    .f-tab.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .f-tab-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 145px; }
+    .f-tab-x { border: none; background: transparent; color: var(--muted); font-weight: 800; cursor: pointer; padding: 0 2px; }
+    .f-tab-x:hover { color: #e11d48; }
+    .doc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; }
+    .doc-title { font-weight: 700; font-size: 0.94rem; word-break: break-word; }
+    .doc-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .seg-group { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; }
+    .seg-btn { padding: 7px 13px; border-radius: 8px; border: none; background: transparent; color: var(--muted); font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+    .seg-btn.active { background: var(--accent); color: #fff; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset-btn { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+    .preset-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .studio-grid { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 820px) { .studio-grid { grid-template-columns: 1fr; } }
+    .preview-card { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .prev-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.8rem; }
+    .status-pill { padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
+    .status-pill.skip { background: var(--surface-2); color: var(--muted); }
+    .stage { min-height: 310px; max-height: 470px; display: flex; align-items: center; justify-content: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; overflow: hidden; }
+    .stage canvas { max-width: 100%; max-height: 445px; width: auto; height: auto; border-radius: 4px; box-shadow: 0 6px 20px rgba(0,0,0,0.16); display: block; background: #fff; }
+    .prev-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 10px; }
+    .mini-btn { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .mini-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .panel { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .panel-title { font-size: 0.8rem; font-weight: 800; color: var(--text); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.03em; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; align-items: end; }
+    .field label { display: block; font-size: 0.77rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select, .field textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; font-size: 0.86rem; background: var(--surface); color: var(--text); outline: none; font-family: inherit; }
+    .field textarea { resize: vertical; min-height: 54px; line-height: 1.4; }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+    .field input.bad { border-color: #e11d48; background: #fff1f2; color: #b91c1c; }
+    .field input[type="color"] { height: 38px; padding: 3px; cursor: pointer; }
+    .chk-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chk-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); font-size: 0.79rem; font-weight: 600; cursor: pointer; }
+    .pos-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 10px; }
+    .pos-grid { display: grid; grid-template-columns: repeat(3, 36px); gap: 5px; }
+    .pos-dot { height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 0.84rem; font-weight: 700; display: grid; place-items: center; cursor: pointer; }
+    .pos-dot.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .logo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .logo-prev { width: 42px; height: 42px; border-radius: 8px; border: 1px solid var(--border); object-fit: contain; background: var(--surface); display: none; }
+    .prog-wrap { display: none; margin: 12px 0; }
+    .prog-track { width: 100%; height: 9px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
+    .prog-text { font-size: 0.8rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; cursor: pointer; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .result-box { display: none; margin-top: 20px; padding: 16px; border-radius: 14px; background: var(--bg); border: 1.5px solid #16a34a; }
+    .res-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .res-list { display: flex; flex-direction: column; gap: 8px; }
+    .res-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Watermark PDF</h1>
+        <p>Protect PDFs with multi-line text, transparent logos, or diagonal anti-theft tiles with real-time live preview and bulk ZIP export locally in your browser. Zero uploads.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop one or multiple PDF files</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Text &amp; Logo Stamps • Anti-Theft Tiles • Rotation-Safe • 100% Private</p>
+        <span class="drop-btn">Select PDF File(s)</span>
+        <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple />
+      </div>
+
+      <div class="err-bar" id="errBar"></div>
+
+      <div class="workspace" id="workspace">
+        <div class="file-tabs" id="fileTabs"></div>
+
+        <div class="doc-bar">
+          <div>
+            <div class="doc-title" id="docTitle">-</div>
+            <div class="doc-sub" id="docSub">-</div>
+          </div>
+          <div class="actions" style="margin-top:0;">
+            <button type="button" class="btn btn-ghost" id="addMoreBtn" style="padding:8px 13px;font-size:0.82rem;">+ Add PDFs</button>
+            <button type="button" class="btn btn-ghost" id="clearBtn" style="padding:8px 13px;font-size:0.82rem;">Clear</button>
+          </div>
+        </div>
+
+        <div class="bar-row">
+          <div class="seg-group">
+            <button type="button" class="seg-btn active" id="modeTextBtn">Text Watermark</button>
+            <button type="button" class="seg-btn" id="modeLogoBtn">Logo / Image</button>
+          </div>
+          <div class="presets">
+            <button type="button" class="preset-btn" data-pre="conf">CONFIDENTIAL</button>
+            <button type="button" class="preset-btn" data-pre="draft">DRAFT</button>
+            <button type="button" class="preset-btn" data-pre="tile">Anti-Theft Tile</button>
+            <button type="button" class="preset-btn" data-pre="kyc">KYC Stamp</button>
+            <button type="button" class="preset-btn" data-pre="corner">© Brand Corner</button>
+          </div>
+        </div>
+
+        <div class="studio-grid">
+          <div class="preview-card">
+            <div class="prev-top">
+              <strong id="prevPageLabel">Page 1 of 1</strong>
+              <span class="status-pill" id="prevStampPill">Watermarked</span>
+            </div>
+            <div class="stage"><canvas id="previewCanvas"></canvas></div>
+            <div class="prev-nav">
+              <button type="button" class="mini-btn" id="pFirst" title="First Page">⏮</button>
+              <button type="button" class="mini-btn" id="pPrev">&larr; Prev</button>
+              <span id="prevInfo" style="font-size:0.74rem;color:var(--muted);font-weight:600;">Live Preview</span>
+              <button type="button" class="mini-btn" id="pNext">Next &rarr;</button>
+              <button type="button" class="mini-btn" id="pLast" title="Last Page">⏭</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="panel" id="textPanel">
+              <div class="panel-title">1. Text Content &amp; Font</div>
+              <div class="field" style="margin-bottom:10px;">
+                <label for="wmText">Watermark Text (Supports multiple lines &amp; Unicode / Hindi)</label>
+                <textarea id="wmText" maxlength="160">CONFIDENTIAL</textarea>
+              </div>
+              <div class="control-grid">
+                <div class="field">
+                  <label for="fontFamily">Font Style</label>
+                  <select id="fontFamily">
+                    <option value="HelveticaBold" selected>Helvetica Bold</option>
+                    <option value="Helvetica">Helvetica Regular</option>
+                    <option value="TimesRomanBold">Times New Roman Bold</option>
+                    <option value="TimesRoman">Times New Roman</option>
+                    <option value="CourierBold">Courier Mono Bold</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="textColor">Color</label>
+                  <input type="color" id="textColor" value="#dc2626" />
+                </div>
+              </div>
+              <div class="chk-row">
+                <label class="chk-pill"><input type="checkbox" id="stampBorder" checked /> Official Stamp Border Frame</label>
+              </div>
+            </div>
+
+            <div class="panel" id="logoPanel" style="display:none;">
+              <div class="panel-title">1. Upload Transparent Logo</div>
+              <div class="logo-row">
+                <img class="logo-prev" id="logoPrev" alt="Logo" />
+                <button type="button" class="btn btn-primary" id="logoPickBtn" style="padding:8px 15px;font-size:0.84rem;">Choose Logo (PNG/WebP/SVG)</button>
+                <input type="file" id="logoInput" accept="image/*" style="display:none;" />
+                <span id="logoStatus" style="font-size:0.8rem;color:var(--muted);">No logo uploaded yet.</span>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">
+                <span>2. Placement &amp; Style</span>
+                <div class="seg-group">
+                  <button type="button" class="seg-btn active" id="laySingleBtn">Single Stamp</button>
+                  <button type="button" class="seg-btn" id="layTileBtn">Tiled Pattern</button>
+                </div>
+              </div>
+              <div class="control-grid">
+                <div class="field"><label for="sizeSlider">Size: <span id="sizeVal">8</span>%</label><input type="range" id="sizeSlider" min="2" max="24" value="8" /></div>
+                <div class="field"><label for="opacitySlider">Opacity: <span id="opVal">28</span>%</label><input type="range" id="opacitySlider" min="5" max="100" value="28" /></div>
+                <div class="field"><label for="angleSlider">Angle: <span id="angleVal">-35</span>°</label><input type="range" id="angleSlider" min="-180" max="180" value="-35" /></div>
+                <div class="field" id="marginField"><label for="marginSlider">Edge Margin: <span id="marginVal">5</span>%</label><input type="range" id="marginSlider" min="0" max="20" value="5" /></div>
+                <div class="field" id="gapField" style="display:none;"><label for="gapSlider">Tile Spacing: <span id="gapVal">18</span>%</label><input type="range" id="gapSlider" min="6" max="40" value="18" /></div>
+              </div>
+              <div class="pos-wrap" id="posWrap">
+                <div>
+                  <div style="font-size:0.75rem;font-weight:600;color:var(--muted);margin-bottom:5px;">9-Point Anchor</div>
+                  <div class="pos-grid" id="posGrid">
+                    <button type="button" class="pos-dot" data-pos="tl">↖</button>
+                    <button type="button" class="pos-dot" data-pos="tc">↑</button>
+                    <button type="button" class="pos-dot" data-pos="tr">↗</button>
+                    <button type="button" class="pos-dot" data-pos="ml">←</button>
+                    <button type="button" class="pos-dot active" data-pos="mc">•</button>
+                    <button type="button" class="pos-dot" data-pos="mr">→</button>
+                    <button type="button" class="pos-dot" data-pos="bl">↙</button>
+                    <button type="button" class="pos-dot" data-pos="bc">↓</button>
+                    <button type="button" class="pos-dot" data-pos="br">↘</button>
+                  </div>
+                </div>
+                <div style="font-size:0.78rem;color:var(--muted);flex:1;min-width:170px;line-height:1.5;">
+                  Size scales proportionally to each page, keeping mixed A4, Letter, and Landscape sheets visually consistent.
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">3. Page Targeting &amp; Output</div>
+              <div class="control-grid">
+                <div class="field"><label for="skipFirst">Skip First N Pages (Cover)</label><input type="number" id="skipFirst" value="0" min="0" /></div>
+                <div class="field">
+                  <label for="parityFilter">Apply To</label>
+                  <select id="parityFilter">
+                    <option value="all">All Selected Pages</option>
+                    <option value="odd">Odd Pages Only</option>
+                    <option value="even">Even Pages Only</option>
+                  </select>
+                </div>
+                <div class="field"><label for="rangeInput">Custom Range (Optional)</label><input type="text" id="rangeInput" placeholder="All (e.g. 2-10, 15)" /></div>
+                <div class="field" id="outNameField"><label for="outName">Output File Name</label><input type="text" id="outName" value="watermarked-document.pdf" maxlength="80" /></div>
+              </div>
+              <div class="chk-row">
+                <label class="chk-pill"><input type="checkbox" id="stripMeta" /> Strip Hidden PDF Metadata</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="prog-wrap" id="progWrap">
+          <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+          <div class="prog-text" id="progText">Stamping PDF...</div>
+        </div>
+
+        <div class="actions">
+           <button type="button" class="btn btn-primary" id="applyBtn">Apply Watermark to PDF</button>
+        </div>
+
+        <div class="result-box" id="resultBox">
+          <div class="res-head">
+            <div>
+              <strong id="resTitle">Watermark Applied</strong>
+              <div id="resSub" style="font-size:0.82rem;color:var(--muted);margin-top:2px;">-</div>
+            </div>
+            <button type="button" class="btn btn-success" id="zipBtn" style="display:none;">Download All (ZIP)</button>
+          </div>
+          <div class="res-list" id="resList"></div>
+        </div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How Smart Browser-Based PDF Watermarking Works</h2>
+      <p>Protect contracts, coaching notes, exam papers, and KYC documents right inside your browser tab—zero server uploads, full text preservation, and exact WYSIWYG live preview.</p>
+      <ul>
+        <li><strong>Hybrid Vector + Unicode Engine:</strong> Stamps razor-sharp vector text for standard English labels and automatically switches to high-DPI transparent stamps for Hindi, regional scripts, and symbols like <code>₹</code>.</li>
+        <li><strong>Rotation-Safe &amp; Clipped Tiles:</strong> Handles rotated 90°/180°/270° pages cleanly and clips diagonal anti-theft tile grids precisely to each page's CropBox.</li>
+        <li><strong>Bulk Multi-PDF &amp; Logo Support:</strong> Drop transparent PNG, WebP, or SVG logos across multiple PDFs at once and export everything in one clean ZIP archive.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const d = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (d) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), errBar = $('errBar'), workspace = $('workspace');
+    const fileTabs = $('fileTabs'), docTitle = $('docTitle'), docSub = $('docSub');
+    const prevPageLabel = $('prevPageLabel'), prevStampPill = $('prevStampPill'), previewCanvas = $('previewCanvas'), prevInfo = $('prevInfo');
+    const wmText = $('wmText'), fontFamily = $('fontFamily'), textColor = $('textColor'), stampBorder = $('stampBorder');
+    const logoInput = $('logoInput'), logoPrev = $('logoPrev'), logoStatus = $('logoStatus');
+    const sizeSlider = $('sizeSlider'), sizeVal = $('sizeVal'), opacitySlider = $('opacitySlider'), opVal = $('opVal');
+    const angleSlider = $('angleSlider'), angleVal = $('angleVal'), marginSlider = $('marginSlider'), marginVal = $('marginVal');
+    const gapSlider = $('gapSlider'), gapVal = $('gapVal'), skipFirst = $('skipFirst'), parityFilter = $('parityFilter'), rangeInput = $('rangeInput');
+    const outNameField = $('outNameField'), outName = $('outName'), stripMeta = $('stripMeta');
+    const progWrap = $('progWrap'), progFill = $('progFill'), progText = $('progText'), applyBtn = $('applyBtn');
+    const resultBox = $('resultBox'), resTitle = $('resTitle'), resSub = $('resSub'), resList = $('resList'), zipBtn = $('zipBtn');
+
+    let files = [], activeIdx = 0, curPage = 1, mode = 'text', layout = 'single', pos = 'mc';
+    let textSize = 8, logoSize = 26, logoImg = null, logoPngBytes = null, logoUrl = null, outputs = [];
+    let cachedBase = null, cachedKey = '', cachedScale = 1, cachedPtW = 595, cachedPtH = 842, renderSeq = 0;
+
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const showErr = (m) => { errBar.textContent = m; errBar.style.display = m ? 'block' : 'none'; };
+    const hexToRgb01 = (h) => { const s = (h || '#dc2626').replace('#', ''); return { r: parseInt(s.slice(0,2),16)/255, g: parseInt(s.slice(2,4),16)/255, b: parseInt(s.slice(4,6),16)/255 }; };
+
+    function ensureWorker() {
+      if (typeof pdfjsLib !== 'undefined') {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+    }
+
+    function clearOutputs() {
+      outputs.forEach((o) => URL.revokeObjectURL(o.url));
+      outputs = []; resultBox.style.display = 'none'; resList.innerHTML = '';
+    }
+
+    function getLines() {
+      return wmText.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    }
+
+    function parseRangeSet(str, max) {
+      const s = (str || '').trim();
+      if (!s) return null;
+      const set = new Set();
+      for (const part of s.split(',')) {
+        const pt = part.trim(); if (!pt) continue;
+        const m1 = pt.match(/^(\d+)$/), m2 = pt.match(/^(\d+)\s*-\s*(\d+)$/);
+        if (m1) { const n = parseInt(m1[1], 10); if (n < 1 || n > max) return 'ERR'; set.add(n); }
+        else if (m2) {
+          const a = parseInt(m2[1], 10), b = parseInt(m2[2], 10);
+          if (a < 1 || b < 1 || a > max || b > max) return 'ERR';
+          for (let k = Math.min(a, b); k <= Math.max(a, b); k++) set.add(k);
+        } else return 'ERR';
+      }
+      return set;
+    }
+
+    function shouldStampPage(pNum, total) {
+      const skip = Math.max(0, parseInt(skipFirst.value, 10) || 0);
+      if (pNum <= skip) return false;
+      const parity = parityFilter.value;
+      if (parity === 'odd' && pNum % 2 === 0) return false;
+      if (parity === 'even' && pNum % 2 === 1) return false;
+      const set = parseRangeSet(rangeInput.value, total);
+      if (set === 'ERR') return false;
+      if (set && !set.has(pNum)) return false;
+      return true;
+    }
+
+    function canvasFontCss(px) {
+      const f = fontFamily.value;
+      if (f === 'Helvetica') return `400 ${px}px Helvetica, Arial, sans-serif`;
+      if (f === 'HelveticaBold') return `800 ${px}px Helvetica, Arial, sans-serif`;
+      if (f === 'TimesRoman') return `400 ${px}px "Times New Roman", Georgia, serif`;
+      if (f === 'TimesRomanBold') return `700 ${px}px "Times New Roman", Georgia, serif`;
+      return `700 ${px}px "Courier New", monospace`;
+    }
+
+    function setMode(m) {
+      mode = m;
+      $('modeTextBtn').classList.toggle('active', m === 'text');
+      $('modeLogoBtn').classList.toggle('active', m === 'logo');
+      $('textPanel').style.display = m === 'text' ? 'block' : 'none';
+      $('logoPanel').style.display = m === 'logo' ? 'block' : 'none';
+      sizeSlider.min = m === 'text' ? 2 : 5;
+      sizeSlider.max = m === 'text' ? 24 : 75;
+      sizeSlider.value = m === 'text' ? textSize : logoSize;
+      sizeVal.textContent = sizeSlider.value;
+      drawOverlayPreview();
+    }
+
+    function setLayout(l) {
+      layout = l;
+      $('laySingleBtn').classList.toggle('active', l === 'single');
+      $('layTileBtn').classList.toggle('active', l === 'tile');
+      $('marginField').style.display = l === 'single' ? 'block' : 'none';
+      $('gapField').style.display = l === 'tile' ? 'block' : 'none';
+      $('posWrap').style.display = l === 'single' ? 'flex' : 'none';
+      drawOverlayPreview();
+    }
+
+    function calcCenters(visW, visH, elemW, elemH, userDeg) {
+      const base = Math.min(visW, visH);
+      if (layout === 'single') {
+        const m = base * ((parseInt(marginSlider.value, 10) || 0) / 100);
+        const rad = Math.abs(userDeg) * Math.PI / 180;
+        const bw = elemW * Math.abs(Math.cos(rad)) + elemH * Math.abs(Math.sin(rad));
+        const bh = elemW * Math.abs(Math.sin(rad)) + elemH * Math.abs(Math.cos(rad));
+        const cu = pos[1] === 'l' ? m + bw / 2 : pos[1] === 'r' ? visW - m - bw / 2 : visW / 2;
+        const cv = pos[0] === 't' ? visH - m - bh / 2 : pos[0] === 'b' ? m + bh / 2 : visH / 2;
+        return [{ cu, cv }];
+      }
+      const gap = base * ((parseInt(gapSlider.value, 10) || 18) / 100);
+      const diag = Math.hypot(visW, visH);
+      const stepX = Math.max(elemW + gap, diag / 14, 48);
+      const stepY = Math.max(elemH + gap, diag / 14, 48);
+      const ccw = -userDeg * Math.PI / 180;
+      const cos = Math.cos(ccw), sin = Math.sin(ccw);
+      const pad = Math.hypot(elemW, elemH) / 2 + 20;
+      const pts = [];
+      let row = 0;
+      for (let gy = -diag; gy <= diag; gy += stepY) {
+        const shift = (row++ % 2) * (stepX / 2);
+        for (let gx = -diag - stepX; gx <= diag + stepX; gx += stepX) {
+          const rx = gx + shift, ry = -gy;
+          const cu = visW / 2 + rx * cos - ry * sin;
+          const cv = visH / 2 + rx * sin + ry * cos;
+          if (cu >= -pad && cu <= visW + pad && cv >= -pad && cv <= visH + pad) pts.push({ cu, cv });
+        }
+      }
+      return pts;
+    }
+
+    function drawOverlayPreview() {
+      if (!cachedBase || !files[activeIdx]) return;
+      const cur = files[activeIdx];
+      const rCheck = parseRangeSet(rangeInput.value, cur.pages);
+      rangeInput.classList.toggle('bad', rCheck === 'ERR');
+
+      prevPageLabel.textContent = `Page ${curPage} of ${cur.pages}`;
+      $('pFirst').disabled = curPage <= 1;
+      $('pPrev').disabled = curPage <= 1;
+      $('pNext').disabled = curPage >= cur.pages;
+      $('pLast').disabled = curPage >= cur.pages;
+
+      previewCanvas.width = cachedBase.width;
+      previewCanvas.height = cachedBase.height;
+      const ctx = previewCanvas.getContext('2d');
+      ctx.drawImage(cachedBase, 0, 0);
+
+      const willStamp = shouldStampPage(curPage, cur.pages);
+      prevStampPill.textContent = willStamp ? 'Watermarked' : 'Skipped';
+      prevStampPill.className = 'status-pill' + (willStamp ? '' : ' skip');
+      prevInfo.textContent = `${Math.round(cachedPtW)}×${Math.round(cachedPtH)} pt`;
+      if (!willStamp) return;
+
+      const base = Math.min(cachedPtW, cachedPtH);
+      const sz = parseInt(sizeSlider.value, 10) || 8;
+      const alpha = (parseInt(opacitySlider.value, 10) || 28) / 100;
+      const userDeg = parseInt(angleSlider.value, 10) || 0;
+      const userRad = userDeg * Math.PI / 180;
+
+      let elemW = 0, elemH = 0, lines = [], fsPt = 24, lineHPt = 30, padX = 0, padY = 0;
+      if (mode === 'text') {
+        lines = getLines();
+        if (!lines.length) return;
+        fsPt = Math.max(8, base * (sz / 100));
+        lineHPt = fsPt * 1.25;
+        ctx.font = canvasFontCss(fsPt * cachedScale);
+        const maxW = Math.max(...lines.map((l) => ctx.measureText(l).width / cachedScale));
+        const txtH = (lines.length - 1) * lineHPt + fsPt * 0.78;
+        padX = stampBorder.checked ? fsPt * 0.45 : 0;
+        padY = stampBorder.checked ? fsPt * 0.32 : 0;
+        elemW = maxW + padX * 2;
+        elemH = txtH + padY * 2;
+      } else {
+        if (!logoImg) return;
+        elemW = Math.max(20, cachedPtW * (sz / 100));
+        elemH = elemW * (logoImg.naturalHeight / logoImg.naturalWidth);
+      }
+
+      const pts = calcCenters(cachedPtW, cachedPtH, elemW, elemH, userDeg);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      pts.forEach(({ cu, cv }) => {
+        const cx = cu * cachedScale, cy = (cachedPtH - cv) * cachedScale;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(userRad);
+        if (mode === 'text') {
+          ctx.font = canvasFontCss(fsPt * cachedScale);
+          ctx.fillStyle = textColor.value || '#dc2626';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          lines.forEach((line, i) => {
+            const ly = (i - (lines.length - 1) / 2) * lineHPt * cachedScale;
+            ctx.fillText(line, 0, ly);
+          });
+          if (stampBorder.checked) {
+            ctx.strokeStyle = textColor.value || '#dc2626';
+            ctx.lineWidth = Math.max(1.2, fsPt * 0.085 * cachedScale);
+            ctx.strokeRect((-elemW / 2) * cachedScale, (-elemH / 2) * cachedScale, elemW * cachedScale, elemH * cachedScale);
+          }
+        } else {
+          ctx.drawImage(logoImg, (-elemW / 2) * cachedScale, (-elemH / 2) * cachedScale, elemW * cachedScale, elemH * cachedScale);
+        }
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    async function loadPreviewPage(pNum) {
+      const cur = files[activeIdx];
+      if (!cur) return;
+      curPage = Math.max(1, Math.min(cur.pages, pNum));
+      const key = `${cur.id}:${curPage}`;
+      if (cachedKey === key && cachedBase) { drawOverlayPreview(); return; }
+      const seq = ++renderSeq;
+      try {
+        const page = await cur.pdfJsDoc.getPage(curPage);
+        if (seq !== renderSeq) return;
+        const vp1 = page.getViewport({ scale: 1 });
+        cachedPtW = vp1.width; cachedPtH = vp1.height;
+        cachedScale = Math.min(1.5, 420 / Math.max(vp1.width, vp1.height));
+        const vp = page.getViewport({ scale: cachedScale });
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(vp.width));
+        c.height = Math.max(1, Math.round(vp.height));
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        if (seq !== renderSeq) return;
+        cachedBase = c; cachedKey = key;
+        drawOverlayPreview();
+      } catch (err) { console.error(err); }
+    }
+
+    function renderFileTabs() {
+      if (!files.length) {
+        workspace.style.display = 'none'; dropZone.style.display = 'block';
+        clearOutputs(); return;
+      }
+      if (activeIdx >= files.length) activeIdx = files.length - 1;
+      const cur = files[activeIdx];
+      docTitle.textContent = cur.name;
+      docSub.textContent = `${cur.pages} page(s) • ${fmtSize(cur.size)}${files.length > 1 ? ` • ${files.length} PDFs loaded` : ''}`;
+      fileTabs.style.display = files.length > 1 ? 'flex' : 'none';
+      outNameField.style.display = files.length > 1 ? 'none' : 'block';
+      applyBtn.textContent = files.length > 1 ? `Watermark All ${files.length} PDFs` : 'Apply Watermark to PDF';
+      if (files.length === 1) {
+        const base = (cur.name.replace(/\.pdf$/i, '') || 'document').replace(/[\\/:*?"<>|]/g, '-');
+        outName.value = `${base}-watermarked.pdf`;
+      }
+      fileTabs.innerHTML = files.map((f, idx) => `
+        <div class="f-tab ${idx === activeIdx ? 'active' : ''}" data-ftab="${idx}">
+          <span class="f-tab-name" title="${esc(f.name)}">${esc(f.name)}</span>
+          <span style="font-size:0.72rem;opacity:0.8;">(${f.pages}p)</span>
+          <button type="button" class="f-tab-x" data-frm="${idx}" aria-label="Remove">×</button>
+        </div>`).join('');
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    $('addMoreBtn').addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); addFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+
+    async function addFiles(list) {
+      showErr('');
+      if (typeof PDFLib === 'undefined' || typeof pdfjsLib === 'undefined') { showErr('PDF engines are still loading. Please try again in a second.'); return; }
+      ensureWorker();
+      const skipped = [];
+      for (const file of Array.from(list)) {
+        if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) continue;
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const libDoc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: false });
+          const pdfJsDoc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+          files.push({ id: 'w' + Math.random().toString(36).slice(2, 8), name: file.name, size: file.size, bytes, pdfJsDoc, pages: libDoc.getPageCount() });
+        } catch { skipped.push(file.name); }
+      }
+      if (skipped.length) showErr(`Skipped password-protected or corrupted PDF(s): ${skipped.join(', ')}`);
+      if (files.length) {
+        dropZone.style.display = 'none';
+        workspace.style.display = 'block';
+        clearOutputs();
+        renderFileTabs();
+        loadPreviewPage(1);
+      }
+    }
+
+    fileTabs.addEventListener('click', (e) => {
+      if (e.target.dataset.frm !== undefined) {
+        e.stopPropagation();
+        const rem = files.splice(parseInt(e.target.dataset.frm, 10), 1)[0];
+        if (rem) { try { rem.pdfJsDoc.destroy(); } catch {} }
+        cachedBase = null; cachedKey = ''; clearOutputs();
+        renderFileTabs(); if (files.length) loadPreviewPage(1);
+        return;
+      }
+      const tab = e.target.closest('.f-tab');
+      if (tab) { activeIdx = parseInt(tab.dataset.ftab, 10); renderFileTabs(); loadPreviewPage(1); }
+    });
+
+    $('clearBtn').addEventListener('click', () => {
+      files.forEach((f) => { try { f.pdfJsDoc.destroy(); } catch {} });
+      files = []; activeIdx = 0; cachedBase = null; cachedKey = '';
+      showErr(''); clearOutputs(); renderFileTabs();
+    });
+
+    $('modeTextBtn').addEventListener('click', () => setMode('text'));
+    $('modeLogoBtn').addEventListener('click', () => setMode('logo'));
+    $('laySingleBtn').addEventListener('click', () => setLayout('single'));
+    $('layTileBtn').addEventListener('click', () => setLayout('tile'));
+
+    $('logoPickBtn').addEventListener('click', () => logoInput.click());
+    logoInput.addEventListener('change', (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      if (logoUrl) URL.revokeObjectURL(logoUrl);
+      logoUrl = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = async () => {
+        logoImg = img;
+        const maxD = 1100;
+        const sc = Math.max(img.naturalWidth, img.naturalHeight) > maxD ? maxD / Math.max(img.naturalWidth, img.naturalHeight) : 1;
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * sc));
+        c.height = Math.max(1, Math.round(img.naturalHeight * sc));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const pngBlob = await new Promise((res) => c.toBlob(res, 'image/png'));
+        logoPngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+        logoPrev.src = logoUrl; logoPrev.style.display = 'block';
+        logoStatus.textContent = `${f.name} (${img.naturalWidth}×${img.naturalHeight})`;
+        drawOverlayPreview();
+      };
+      img.onerror = () => { logoStatus.textContent = 'Could not read logo image.'; };
+      img.src = logoUrl;
+      logoInput.value = '';
+    });
+
+    $('posGrid').addEventListener('click', (e) => {
+      const p = e.target.dataset.pos; if (!p) return;
+      pos = p;
+      document.querySelectorAll('.pos-dot').forEach((b) => b.classList.toggle('active', b.dataset.pos === p));
+      drawOverlayPreview();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.pre;
+        setMode('text');
+        if (p === 'conf') { wmText.value = 'CONFIDENTIAL'; setLayout('single'); pos = 'mc'; textSize = 8; opacitySlider.value = 28; angleSlider.value = -35; textColor.value = '#dc2626'; stampBorder.checked = true; }
+        if (p === 'draft') { wmText.value = 'DRAFT'; setLayout('single'); pos = 'mc'; textSize = 14; opacitySlider.value = 22; angleSlider.value = -35; textColor.value = '#475569'; stampBorder.checked = false; }
+        if (p === 'tile') { wmText.value = '© Creative North Labs'; setLayout('tile'); textSize = 4; opacitySlider.value = 18; angleSlider.value = -30; gapSlider.value = 18; textColor.value = '#334155'; stampBorder.checked = false; }
+        if (p === 'kyc') { wmText.value = 'FOR VERIFICATION ONLY'; setLayout('tile'); textSize = 4; opacitySlider.value = 26; angleSlider.value = -32; gapSlider.value = 20; textColor.value = '#dc2626'; stampBorder.checked = false; }
+        if (p === 'corner') { wmText.value = '© Creative North Labs'; setLayout('single'); pos = 'br'; textSize = 3; opacitySlider.value = 60; angleSlider.value = 0; marginSlider.value = 4; textColor.value = '#1e293b'; stampBorder.checked = false; }
+        sizeSlider.value = textSize; sizeVal.textContent = textSize;
+        opVal.textContent = opacitySlider.value; angleVal.textContent = angleSlider.value;
+        marginVal.textContent = marginSlider.value; gapVal.textContent = gapSlider.value;
+        document.querySelectorAll('.pos-dot').forEach((b) => b.classList.toggle('active', b.dataset.pos === pos));
+        drawOverlayPreview();
+      });
+    });
+
+    $('pFirst').addEventListener('click', () => loadPreviewPage(1));
+    $('pPrev').addEventListener('click', () => loadPreviewPage(curPage - 1));
+    $('pNext').addEventListener('click', () => loadPreviewPage(curPage + 1));
+    $('pLast').addEventListener('click', () => loadPreviewPage(files[activeIdx]?.pages || 1));
+
+    sizeSlider.addEventListener('input', () => { if (mode === 'text') textSize = parseInt(sizeSlider.value, 10); else logoSize = parseInt(sizeSlider.value, 10); sizeVal.textContent = sizeSlider.value; drawOverlayPreview(); });
+    opacitySlider.addEventListener('input', () => { opVal.textContent = opacitySlider.value; drawOverlayPreview(); });
+    angleSlider.addEventListener('input', () => { angleVal.textContent = angleSlider.value; drawOverlayPreview(); });
+    marginSlider.addEventListener('input', () => { marginVal.textContent = marginSlider.value; drawOverlayPreview(); });
+    gapSlider.addEventListener('input', () => { gapVal.textContent = gapSlider.value; drawOverlayPreview(); });
+    [wmText, fontFamily, textColor, stampBorder, skipFirst, parityFilter, rangeInput].forEach((el) => {
+      el.addEventListener('input', drawOverlayPreview);
+      el.addEventListener('change', drawOverlayPreview);
+    });
+
+    function visToPdf(u, v, bx, by, bw, bh, rot) {
+      if (rot === 90) return { x: bx + bw - v, y: by + u };
+      if (rot === 180) return { x: bx + bw - u, y: by + bh - v };
+      if (rot === 270) return { x: bx + v, y: by + bh - u };
+      return { x: bx + u, y: by + v };
+    }
+
+    async function makeUnicodeStampPng(lines, fsPt, hex, withBorder) {
+      const dpr = 3;
+      const probe = document.createElement('canvas').getContext('2d');
+      probe.font = canvasFontCss(fsPt * dpr);
+      const maxPx = Math.max(...lines.map((l) => probe.measureText(l).width));
+      const lineHPx = fsPt * 1.25 * dpr;
+      const txtHPx = (lines.length - 1) * lineHPx + fsPt * 1.05 * dpr;
+      const padX = withBorder ? fsPt * 0.45 * dpr : 6 * dpr;
+      const padY = withBorder ? fsPt * 0.34 * dpr : 6 * dpr;
+      const c = document.createElement('canvas');
+      c.width = Math.max(4, Math.ceil(maxPx + padX * 2));
+      c.height = Math.max(4, Math.ceil(txtHPx + padY * 2));
+      const ctx = c.getContext('2d');
+      ctx.font = canvasFontCss(fsPt * dpr);
+      ctx.fillStyle = hex; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      lines.forEach((line, i) => {
+        const ly = c.height / 2 + (i - (lines.length - 1) / 2) * lineHPx;
+        ctx.fillText(line, c.width / 2, ly);
+      });
+      if (withBorder) {
+        const lw = Math.max(2, fsPt * 0.085 * dpr);
+        ctx.strokeStyle = hex; ctx.lineWidth = lw;
+        ctx.strokeRect(lw / 2, lw / 2, c.width - lw, c.height - lw);
+      }
+      const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+      const pngBytes = new Uint8Array(await blob.arrayBuffer());
+      return { pngBytes, ptW: c.width / dpr, ptH: c.height / dpr };
+    }
+
+    applyBtn.addEventListener('click', async () => {
+      showErr('');
+      if (!files.length) return;
+      const lines = getLines();
+      if (mode === 'text' && !lines.length) { showErr('Please enter watermark text.'); return; }
+      if (mode === 'logo' && !logoPngBytes) { showErr('Please upload a logo image first.'); return; }
+
+      applyBtn.disabled = true; applyBtn.textContent = 'Stamping...';
+      clearOutputs();
+      progWrap.style.display = 'block'; progFill.style.width = '5%'; progText.textContent = 'Preparing watermark...';
+
+      try {
+        const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
+        const hasClip = !!(PDFLib.pushGraphicsState && PDFLib.popGraphicsState && PDFLib.rectangle && PDFLib.clip && PDFLib.endPath);
+        const sz = parseInt(sizeSlider.value, 10) || 8;
+        const alpha = (parseInt(opacitySlider.value, 10) || 28) / 100;
+        const userDeg = parseInt(angleSlider.value, 10) || 0;
+        const ccwDeg = -userDeg;
+        const ccwRad = ccwDeg * Math.PI / 180;
+        const cos = Math.cos(ccwRad), sin = Math.sin(ccwRad);
+        const tc = hexToRgb01(textColor.value);
+        const withBorder = stampBorder.checked;
+
+        for (let fi = 0; fi < files.length; fi++) {
+          const f = files[fi];
+          if (parseRangeSet(rangeInput.value, f.pages) === 'ERR') {
+            showErr(`Custom range "${rangeInput.value}" is out of range for "${f.name}" (${f.pages} pages).`);
+            throw new Error('range');
+          }
+          const doc = await PDFDocument.load(f.bytes);
+          let font = null, useUnicode = false, embeddedLogo = null;
+          if (mode === 'text') {
+            font = await doc.embedFont(StandardFonts[fontFamily.value] || StandardFonts.HelveticaBold);
+            try { lines.forEach((l) => font.encodeText(l)); } catch { useUnicode = true; }
+          } else {
+            embeddedLogo = await doc.embedPng(logoPngBytes);
+          }
+
+          const docPages = doc.getPages();
+          let stamped = 0;
+          const unicodeCache = new Map();
+
+          for (let pi = 0; pi < docPages.length; pi++) {
+            const pNum = pi + 1;
+            progFill.style.width = `${Math.round(((fi + (pNum / docPages.length)) / files.length) * 92)}%`;
+            progText.textContent = `${f.name}: page ${pNum}/${docPages.length}...`;
+            if (!shouldStampPage(pNum, docPages.length)) continue;
+            stamped++;
+
+            const page = docPages[pi];
+            const box = page.getCropBox() || page.getMediaBox();
+            const bx = box.x || 0, by = box.y || 0, bw = box.width, bh = box.height;
+            const rot = ((page.getRotation().angle || 0) % 360 + 360) % 360;
+            const visW = (rot === 90 || rot === 270) ? bh : bw;
+            const visH = (rot === 90 || rot === 270) ? bw : bh;
+            const base = Math.min(visW, visH);
+
+            if (hasClip && layout === 'tile') {
+              page.pushOperators(PDFLib.pushGraphicsState(), PDFLib.rectangle(bx, by, bw, bh), PDFLib.clip(), PDFLib.endPath());
+            }
+
+            if (mode === 'text' && !useUnicode) {
+              const fs = Math.max(8, base * (sz / 100));
+              const lineH = fs * 1.25;
+              const lineWs = lines.map((l) => font.widthOfTextAtSize(l, fs));
+              const maxW = Math.max(...lineWs);
+              const txtH = (lines.length - 1) * lineH + fs * 0.72;
+              const padX = withBorder ? fs * 0.45 : 0, padY = withBorder ? fs * 0.32 : 0;
+              const elemW = maxW + padX * 2, elemH = txtH + padY * 2;
+              const pts = calcCenters(visW, visH, elemW, elemH, userDeg);
+
+              pts.forEach(({ cu, cv }) => {
+                lines.forEach((line, li) => {
+                  const lx = -lineWs[li] / 2;
+                  const ly = -txtH / 2 + (lines.length - 1 - li) * lineH;
+                  const uL = cu + lx * cos - ly * sin;
+                  const vL = cv + lx * sin + ly * cos;
+                  const pt = visToPdf(uL, vL, bx, by, bw, bh, rot);
+                  page.drawText(line, { x: pt.x, y: pt.y, size: fs, font, color: rgb(tc.r, tc.g, tc.b), opacity: alpha, rotate: degrees(rot + ccwDeg) });
+                });
+                if (withBorder) {
+                  const lx = -elemW / 2, ly = -elemH / 2;
+                  const uB = cu + lx * cos - ly * sin;
+                  const vB = cv + lx * sin + ly * cos;
+                  const pt = visToPdf(uB, vB, bx, by, bw, bh, rot);
+                  page.drawRectangle({
+                    x: pt.x, y: pt.y, width: elemW, height: elemH,
+                    borderColor: rgb(tc.r, tc.g, tc.b), borderWidth: Math.max(1, fs * 0.085),
+                    borderOpacity: alpha, opacity: 0, rotate: degrees(rot + ccwDeg)
+                  });
+                }
+              });
+            } else {
+              let imgObj = embeddedLogo, elemW = 0, elemH = 0;
+              if (mode === 'text' && useUnicode) {
+                const fsKey = Math.round(Math.max(8, base * (sz / 100)));
+                let entry = unicodeCache.get(fsKey);
+                if (!entry) {
+                  const res = await makeUnicodeStampPng(lines, fsKey, textColor.value || '#dc2626', withBorder);
+                  entry = { img: await doc.embedPng(res.pngBytes), ptW: res.ptW, ptH: res.ptH };
+                  unicodeCache.set(fsKey, entry);
+                }
+                imgObj = entry.img; elemW = entry.ptW; elemH = entry.ptH;
+              } else {
+                elemW = Math.max(20, visW * (sz / 100));
+                elemH = elemW * (logoImg.naturalHeight / logoImg.naturalWidth);
+              }
+              const pts = calcCenters(visW, visH, elemW, elemH, userDeg);
+              pts.forEach(({ cu, cv }) => {
+                const lx = -elemW / 2, ly = -elemH / 2;
+                const uI = cu + lx * cos - ly * sin;
+                const vI = cv + lx * sin + ly * cos;
+                const pt = visToPdf(uI, vI, bx, by, bw, bh, rot);
+                page.drawImage(imgObj, { x: pt.x, y: pt.y, width: elemW, height: elemH, opacity: alpha, rotate: degrees(rot + ccwDeg) });
+              });
+            }
+
+            if (hasClip && layout === 'tile') page.pushOperators(PDFLib.popGraphicsState());
+          }
+
+          if (stripMeta.checked) {
+            doc.setTitle(''); doc.setAuthor(''); doc.setSubject('');
+            doc.setKeywords([]); doc.setProducer(''); doc.setCreator('');
+          } else {
+            doc.setProducer('Creative North Labs');
+          }
+
+          const savedBytes = await doc.save({ useObjectStreams: true });
+          const blob = new Blob([savedBytes], { type: 'application/pdf' });
+          let fname = files.length === 1
+            ? (outName.value.trim() || 'watermarked-document').replace(/[\\/:*?"<>|]/g, '-')
+            : (f.name.replace(/\.pdf$/i, '') || 'document').replace(/[\\/:*?"<>|]/g, '-') + '-watermarked';
+          if (!fname.toLowerCase().endsWith('.pdf')) fname += '.pdf';
+          outputs.push({ name: fname, pages: f.pages, stamped, size: blob.size, blob, url: URL.createObjectURL(blob) });
+        }
+
+        resTitle.textContent = `${outputs.length} Watermarked PDF(s) Ready`;
+        resSub.textContent = `Total size: ${fmtSize(outputs.reduce((s, o) => s + o.size, 0))}`;
+        zipBtn.style.display = outputs.length > 1 ? 'inline-flex' : 'none';
+        resList.innerHTML = outputs.map((o) => `
+          <div class="res-item">
+            <div>
+              <strong style="font-size:0.86rem;word-break:break-all;">${esc(o.name)}</strong>
+              <div style="font-size:0.78rem;color:var(--muted);">${o.stamped}/${o.pages} page(s) stamped &bull; ${fmtSize(o.size)}</div>
+            </div>
+            <div style="display:flex;gap:7px;">
+              <a class="mini-btn" href="${o.url}" target="_blank" rel="noopener">Preview</a>
+              <a class="mini-btn" style="background:#16a34a;border-color:#16a34a;color:#fff;" href="${o.url}" download="${esc(o.name)}">Download</a>
+            </div>
+          </div>`).join('');
+
+        progFill.style.width = '100%'; progText.textContent = 'Done!';
+        resultBox.style.display = 'block';
+        resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        if (err && err.message !== 'range') {
+          console.error(err);
+          showErr('Could not watermark this PDF. Please verify the file is not corrupted.');
+        }
+      } finally {
+        applyBtn.disabled = false;
+        applyBtn.textContent = files.length > 1 ? `Watermark All ${files.length} PDFs` : 'Apply Watermark to PDF';
+        setTimeout(() => { progWrap.style.display = 'none'; }, 600);
+      }
+    });
+
+    zipBtn.addEventListener('click', async () => {
+      if (outputs.length < 2) return;
+      zipBtn.disabled = true; zipBtn.textContent = 'Creating ZIP...';
+      if (typeof JSZip !== 'undefined') {
+        const zip = new JSZip(), used = {};
+        outputs.forEach((o) => {
+          let name = o.name;
+          if (used[name]) { used[name]++; name = name.replace(/\.pdf$/i, `-${used[name]}.pdf`); } else { used[name] = 1; }
+          zip.file(name, o.blob);
+        });
+        const zBlob = await zip.generateAsync({ type: 'blob' });
+        const u = URL.createObjectURL(zBlob);
+        const a = document.createElement('a'); a.href = u; a.download = 'creative-north-watermarked-pdfs.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 3000);
+      }
+      zipBtn.textContent = 'Download All (ZIP)'; zipBtn.disabled = false;
+    });
+  </script>
+</body>
+</html>

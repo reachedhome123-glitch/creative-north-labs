@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact Us | Creative North Labs</title>
+  <meta name="description" content="Contact Creative North Labs for bug reports, feature requests, privacy inquiries, or general feedback regarding our free browser-based image and PDF tools.">
+  <link rel="canonical" href="https://creative-north-labs.reachedhome123.workers.dev/contact.html">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --border: #e2e8f0;
+      --highlight-bg: #eff6ff;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      padding: 20px;
+    }
+    .container {
+      max-width: 840px;
+      margin: 24px auto;
+      background: var(--card);
+      padding: 36px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .back-link {
+      display: inline-block;
+      margin-bottom: 20px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    .back-link:hover { text-decoration: underline; }
+    h1 { font-size: 2rem; margin-bottom: 6px; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 1.05rem; margin-bottom: 24px; }
+    h2 { font-size: 1.25rem; margin: 30px 0 12px; color: var(--text); }
+    p, li { color: var(--muted); margin-bottom: 12px; font-size: 1rem; }
+    ul { padding-left: 22px; margin-bottom: 16px; }
+    li { margin-bottom: 8px; }
+    a { color: var(--accent); }
+    .contact-card {
+      background: var(--highlight-bg);
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 24px;
+      margin: 24px 0;
+    }
+    .contact-card h2 {
+      margin-top: 0;
+      margin-bottom: 8px;
+    }
+    .email-display {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 16px;
+      word-break: break-all;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { background: var(--bg); }
+    .copy-status {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--success);
+      min-height: 20px;
+    }
+    .note {
+      background: var(--bg);
+      border-left: 4px solid var(--muted);
+      padding: 16px;
+      border-radius: 6px;
+      margin: 22px 0;
+    }
+    .note p { margin: 0; font-size: 0.95rem; }
+    footer {
+      margin-top: 40px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 0.92rem;
+    }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+    @media (max-width: 600px) {
+      body { padding: 12px; }
+      .container { padding: 22px 18px; }
+      h1 { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <a class="back-link" href="/">← Back to Creative North Labs</a>
+
+    <h1>Contact Us</h1>
+    <p class="subtitle">We welcome feedback, bug reports, feature suggestions, and inquiries from users worldwide.</p>
+
+    <div class="contact-card">
+      <h2>Direct Email Support</h2>
+      <p>The fastest way to reach the Creative North Labs team is via email:</p>
+      <div class="email-display" id="email-text">reachedhome123@gmail.com</div>
+      <div class="btn-group">
+        <a class="btn btn-primary" href="mailto:reachedhome123@gmail.com?subject=Creative%20North%20Labs%20Inquiry">Send Email</a>
+        <button class="btn btn-secondary" type="button" id="copy-btn">Copy Email Address</button>
+      </div>
+      <div class="copy-status" id="copy-status" aria-live="polite"></div>
+    </div>
+
+    <h2>How We Can Help</h2>
+    <ul>
+      <li><strong>Bug Reports:</strong> If a tool isn't working smoothly on your device or browser, please mention the tool name, your browser (e.g., Chrome, Safari, Firefox), and device type so we can fix it quickly.</li>
+      <li><strong>Tool &amp; Feature Requests:</strong> Looking for a specific image or PDF utility? Tell us what would make your workflow faster.</li>
+      <li><strong>Privacy &amp; Legal Inquiries:</strong> Questions regarding our <a href="/privacy.html">Privacy Policy</a>, GDPR/CCPA rights, or <a href="/terms.html">Terms of Use</a>.</li>
+      <li><strong>Partnerships &amp; Feedback:</strong> General comments, suggestions, or collaboration requests.</li>
+    </ul>
+
+    <div class="note">
+      <p><strong>Privacy Reminder:</strong> Because all tools on Creative North Labs work 100% locally inside your browser, we never have access to your files. Please <strong>do not attach sensitive personal documents, IDs, or confidential PDFs</strong> when emailing us.</p>
+    </div>
+
+    <h2>Response Time</h2>
+    <p>We read every message carefully and typically respond within <strong>24 to 48 business hours</strong>.</p>
+
+    <footer>
+      <a href="/">Home</a>
+      <a href="/about.html">About Us</a>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms of Use</a>
+      <a href="/contact.html">Contact Us</a>
+    </footer>
+  </main>
+
+  <script>
+    const copyBtn = document.getElementById('copy-btn');
+    const copyStatus = document.getElementById('copy-status');
+    const email = 'selfsucess1@gmail.com';
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(email);
+        copyStatus.textContent = 'Email copied to clipboard!';
+        setTimeout(() => { copyStatus.textContent = ''; }, 3000);
+      } catch (err) {
+        copyStatus.textContent = 'Please copy manually: ' + email;
+      }
+    });
+  </script>
+</body>
+</html>

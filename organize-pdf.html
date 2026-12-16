@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organize & Delete PDF Pages (Reorder, Blank Detector & Undo) — Creative North Labs</title>
+  <meta name="description" content="Visually reorder, delete, rotate, duplicate, or insert PDF and blank pages locally in your browser. Includes automatic blank page detection, Undo/Redo, and 100% lossless export." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 980px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .err-bar { display: none; margin-top: 14px; padding: 11px 14px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-size: 0.86rem; font-weight: 600; }
+    .info-bar { display: none; margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 0.84rem; font-weight: 600; }
+    .workspace { display: none; margin-top: 16px; }
+    .top-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; }
+    .summary-pill { padding: 4px 11px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.8rem; font-weight: 700; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .mini-btn { padding: 7px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+    .mini-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .mini-btn.danger { color: #e11d48; border-color: #fecdd3; }
+    .mini-btn.danger:hover:not(:disabled) { background: #fff1f2; border-color: #e11d48; color: #be123c; }
+    .panel { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px; margin-bottom: 12px; }
+    .sel-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .inline-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .sm-input { width: 118px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 0.8rem; outline: none; }
+    .sm-input:focus { border-color: var(--accent); }
+    .sm-num { width: 64px; text-align: center; font-weight: 700; }
+    .bulk-bar { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); flex-wrap: wrap; align-items: center; gap: 7px; }
+    .bulk-bar.show { display: flex; }
+    .page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 11px; max-height: 490px; overflow-y: auto; padding: 4px 2px 8px; margin-bottom: 16px; }
+    .page-card { position: relative; background: var(--bg); border: 2px solid var(--border); border-radius: 11px; padding: 7px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transition: border-color 0.15s, background 0.15s, opacity 0.15s; user-select: none; }
+    .page-card.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .page-card.dragging { opacity: 0.4; border-style: dashed; border-color: var(--accent); }
+    .page-card.over { border-color: #16a34a; background: var(--success-bg); }
+    .p-num { position: absolute; top: 10px; left: 10px; padding: 2px 7px; border-radius: 999px; background: rgba(15,23,42,0.82); color: #fff; font-size: 0.7rem; font-weight: 700; z-index: 2; }
+    .page-card.selected .p-num { background: var(--accent); }
+    .zoom-btn { position: absolute; top: 9px; right: 9px; width: 25px; height: 25px; border-radius: 6px; border: 1px solid var(--border); background: rgba(255,255,255,0.94); color: #0f172a; font-size: 0.74rem; display: grid; place-items: center; cursor: pointer; z-index: 2; }
+    .thumb-box { width: 100%; aspect-ratio: 3 / 4; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); display: grid; place-items: center; overflow: hidden; font-size: 0.74rem; color: var(--muted); text-align: center; padding: 4px; }
+    .thumb-box img { width: 100%; height: 100%; object-fit: contain; display: block; transition: transform 0.2s; }
+    .blank-tag { font-size: 0.74rem; font-weight: 700; color: var(--muted); border: 1.5px dashed var(--border); width: 100%; height: 100%; border-radius: 5px; display: grid; place-items: center; background: #fff; color: #64748b; }
+    .p-sub { font-size: 0.7rem; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .c-btn { height: 26px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.74rem; font-weight: 700; display: grid; place-items: center; cursor: pointer; }
+    .c-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .c-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .c-btn.del:hover { border-color: #e11d48; color: #e11d48; background: #fff1f2; }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; align-items: end; }
+    .field label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .field input { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.88rem; background: var(--surface); color: var(--text); outline: none; }
+    .chk-pill { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .prog-wrap { display: none; margin: 12px 0; }
+    .prog-track { width: 100%; height: 9px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
+    .prog-text { font-size: 0.8rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; cursor: pointer; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .result-card { display: none; margin-top: 20px; padding: 16px; border-radius: 14px; background: var(--bg); border: 1.5px solid #16a34a; }
+    .res-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .res-badge { padding: 4px 10px; border-radius: 999px; background: var(--success-bg); color: var(--success-text); font-size: 0.78rem; font-weight: 700; }
+    .modal { position: fixed; inset: 0; background: rgba(15,23,42,0.78); display: none; place-items: center; padding: 16px; z-index: 400; }
+    .modal.open { display: grid; }
+    .modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; max-width: 680px; width: 100%; padding: 16px; max-height: 90vh; overflow-y: auto; text-align: center; }
+    .modal-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-card canvas { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); }
+    .rm-btn { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+    .rm-btn:hover { color: #e11d48; border-color: #e11d48; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Organize &amp; Delete Pages</h1>
+        <p>Visually reorder, delete, rotate, duplicate, auto-detect blank pages, or mix multiple PDFs into one lossless document locally in your browser. Zero uploads.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop one or multiple PDF files</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Smart Blank Page Detector • Undo/Redo • 100% Lossless Vector Output</p>
+        <span class="drop-btn">Select PDF File(s)</span>
+        <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple />
+      </div>
+
+      <div class="err-bar" id="errBar"></div>
+      <div class="info-bar" id="infoBar"></div>
+
+      <div class="workspace" id="workspace">
+        <div class="top-bar">
+          <span class="summary-pill" id="summaryPill">0 pages</span>
+          <div class="toolbar">
+            <button type="button" class="mini-btn" id="undoBtn" disabled>↶ Undo</button>
+            <button type="button" class="mini-btn" id="redoBtn" disabled>↷ Redo</button>
+            <button type="button" class="mini-btn" id="findBlankBtn">✨ Find Blank Pages</button>
+            <button type="button" class="mini-btn" id="addBlankBtn">+ Blank Page</button>
+            <button type="button" class="mini-btn" id="insertPdfBtn">+ Insert PDF</button>
+            <button type="button" class="mini-btn" id="revAllBtn">⇄ Reverse</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="sel-bar">
+            <div class="inline-grp">
+              <span style="font-size:0.78rem;font-weight:700;color:var(--muted);">Select:</span>
+              <button type="button" class="mini-btn" id="selAll">All</button>
+              <button type="button" class="mini-btn" id="selNone">None</button>
+              <button type="button" class="mini-btn" id="selOdd">Odd</button>
+              <button type="button" class="mini-btn" id="selEven">Even</button>
+              <button type="button" class="mini-btn" id="selInv">Invert</button>
+            </div>
+            <div class="inline-grp">
+              <input type="text" class="sm-input" id="rangeInput" placeholder="Range: 1-3, 5" />
+              <button type="button" class="mini-btn" id="applyRangeBtn">Select</button>
+            </div>
+          </div>
+
+          <div class="bulk-bar" id="bulkBar">
+            <span class="summary-pill" id="selCountPill">0 selected</span>
+            <button type="button" class="mini-btn danger" id="bulkDel">🗑 Delete</button>
+            <button type="button" class="mini-btn" id="bulkRotL">↺ −90°</button>
+            <button type="button" class="mini-btn" id="bulkRotR">↻ +90°</button>
+            <button type="button" class="mini-btn" id="bulkDup">⧉ Duplicate</button>
+            <button type="button" class="mini-btn" id="bulkKeep">✂ Keep Only</button>
+            <div class="inline-grp" style="margin-left:auto;">
+              <span style="font-size:0.76rem;color:var(--muted);font-weight:600;">Move to #</span>
+              <input type="number" class="sm-input sm-num" id="movePosInput" value="1" min="1" />
+              <button type="button" class="mini-btn" id="bulkMoveBtn">Move</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="page-grid" id="pageGrid"></div>
+
+        <div class="panel">
+          <div class="control-grid">
+            <div class="field">
+              <label for="outName">Output PDF File Name</label>
+              <input type="text" id="outName" value="organized-document.pdf" maxlength="80" />
+            </div>
+            <label class="chk-pill"><input type="checkbox" id="stripMeta" /> Strip Hidden PDF Metadata</label>
+          </div>
+        </div>
+
+        <div class="prog-wrap" id="progWrap">
+          <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+          <div class="prog-text" id="progText">Working...</div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="saveBtn">Save Organized PDF</button>
+          <button type="button" class="btn btn-ghost" id="clearBtn">Clear All</button>
+        </div>
+
+        <div class="result-card" id="resultCard">
+          <div class="res-top">
+            <div>
+              <strong id="resTitle" style="font-size:0.96rem;">organized-document.pdf</strong>
+              <div id="resMeta" style="font-size:0.82rem;color:var(--muted);margin-top:2px;">-</div>
+            </div>
+            <span class="res-badge">Lossless PDF Ready</span>
+          </div>
+          <div class="actions">
+            <a class="btn btn-success" id="dlBtn" download="organized-document.pdf">Download Organized PDF</a>
+            <a class="btn btn-ghost" id="previewBtn" target="_blank" rel="noopener">Preview PDF</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How Private Visual PDF Organization Works</h2>
+      <p>Every page move, deletion, rotation, and blank-page scan runs directly inside your browser using vector-preserving PDF-Lib and PDF.js—your documents never touch any remote server.</p>
+      <ul>
+        <li><strong>Automatic Blank Page Finder:</strong> Instantly scans your PDF for accidental empty backside scans and selects them so you can remove clutter in one tap.</li>
+        <li><strong>Multi-PDF &amp; Blank Page Mixing:</strong> Insert pages from another PDF or drop clean blank separator pages anywhere with full 30-step Undo/Redo safety.</li>
+        <li><strong>100% Lossless Quality:</strong> Text stays sharp, searchable, and selectable—no raster blur or quality loss when saving.</li>
+      </ul>
+    </section>
+  </main>
+
+  <div class="modal" id="zoomModal">
+    <div class="modal-card">
+      <div class="modal-top">
+        <strong id="zoomTitle">Page Preview</strong>
+        <button type="button" class="rm-btn" id="closeZoom" aria-label="Close">×</button>
+      </div>
+      <canvas id="zoomCanvas"></canvas>
+    </div>
+  </div>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const d = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (d) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), errBar = $('errBar'), infoBar = $('infoBar'), workspace = $('workspace');
+    const summaryPill = $('summaryPill'), undoBtn = $('undoBtn'), redoBtn = $('redoBtn'), findBlankBtn = $('findBlankBtn');
+    const rangeInput = $('rangeInput'), bulkBar = $('bulkBar'), selCountPill = $('selCountPill'), movePosInput = $('movePosInput');
+    const pageGrid = $('pageGrid'), outName = $('outName'), stripMeta = $('stripMeta');
+    const progWrap = $('progWrap'), progFill = $('progFill'), progText = $('progText'), saveBtn = $('saveBtn');
+    const resultCard = $('resultCard'), resTitle = $('resTitle'), resMeta = $('resMeta'), dlBtn = $('dlBtn'), previewBtn = $('previewBtn');
+    const zoomModal = $('zoomModal'), zoomTitle = $('zoomTitle'), zoomCanvas = $('zoomCanvas');
+
+    let sources = new Map(), pages = [], thumbCache = new Map();
+    let undoStack = [], redoStack = [], initialCount = 0, dragIdx = -1, outUrl = null;
+    let observer = null, renderQueue = [], rendering = false, renderToken = 0, uidSeq = 1;
+
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const showErr = (m) => { errBar.textContent = m; errBar.style.display = m ? 'block' : 'none'; };
+    const showInfo = (m) => { infoBar.textContent = m; infoBar.style.display = m ? 'block' : 'none'; };
+    const clonePages = () => pages.map((p) => ({ ...p }));
+
+    function ensureWorker() {
+      if (typeof pdfjsLib !== 'undefined') {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+    }
+
+    function pushUndo() {
+      undoStack.push(clonePages());
+      if (undoStack.length > 30) undoStack.shift();
+      redoStack = [];
+      resultCard.style.display = 'none';
+      syncHistoryBtns();
+    }
+
+    function syncHistoryBtns() {
+      undoBtn.disabled = !undoStack.length;
+      redoBtn.disabled = !redoStack.length;
+    }
+
+    async function processRenderQueue(token) {
+      if (rendering) return;
+      rendering = true;
+      while (renderQueue.length && token === renderToken) {
+        const { key, srcId, origNum, rot, box } = renderQueue.shift();
+        if (!box || box.dataset.loaded === '1') continue;
+        let url = thumbCache.get(key);
+        if (!url) {
+          const src = sources.get(srcId);
+          if (!src || !src.pdfJsDoc) continue;
+          try {
+            const page = await src.pdfJsDoc.getPage(origNum);
+            if (token !== renderToken) break;
+            const vp1 = page.getViewport({ scale: 1 });
+            const vp = page.getViewport({ scale: Math.min(0.42, 180 / vp1.width) });
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(vp.width));
+            c.height = Math.max(1, Math.round(vp.height));
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+            await page.render({ canvasContext: ctx, viewport: vp }).promise;
+            url = c.toDataURL('image/jpeg', 0.72);
+            c.width = 0; c.height = 0;
+            thumbCache.set(key, url);
+          } catch {
+            box.textContent = `Page ${origNum}`;
+            continue;
+          }
+        }
+        if (token !== renderToken) break;
+        box.innerHTML = `<img src="${url}" alt="Page ${origNum}" style="transform:rotate(${rot}deg);" />`;
+        box.dataset.loaded = '1';
+      }
+      rendering = false;
+    }
+
+    function renderGrid() {
+      renderToken++; renderQueue = []; rendering = false;
+      if (observer) observer.disconnect();
+      pageGrid.innerHTML = '';
+
+      if (!pages.length && !sources.size) {
+        workspace.style.display = 'none'; dropZone.style.display = 'block';
+        return;
+      }
+
+      const selCount = pages.filter((p) => p.selected).length;
+      const multiSrc = sources.size > 1;
+      summaryPill.textContent = `${pages.length} page(s)${initialCount ? ` (Start: ${initialCount})` : ''}`;
+      selCountPill.textContent = `${selCount} selected`;
+      bulkBar.classList.toggle('show', selCount > 0);
+      movePosInput.max = Math.max(1, pages.length);
+      saveBtn.disabled = pages.length === 0;
+      syncHistoryBtns();
+
+      if (!pages.length) {
+        pageGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:28px;color:var(--muted);font-size:0.88rem;">All pages deleted. Click <strong>Undo</strong> or <strong>+ Insert PDF</strong> to add pages.</div>';
+        return;
+      }
+
+      const token = renderToken;
+      observer = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (!en.isIntersecting) return;
+          const box = en.target; observer.unobserve(box);
+          if (box.dataset.loaded === '1' || !box.dataset.key) return;
+          renderQueue.push({
+            key: box.dataset.key,
+            srcId: box.dataset.src,
+            origNum: parseInt(box.dataset.orig, 10),
+            rot: parseInt(box.dataset.rot, 10) || 0,
+            box
+          });
+          processRenderQueue(token);
+        });
+      }, { root: pageGrid, rootMargin: '160px' });
+
+      const frag = document.createDocumentFragment();
+      pages.forEach((p, idx) => {
+        const card = document.createElement('div');
+        card.className = 'page-card' + (p.selected ? ' selected' : '');
+        card.draggable = true;
+        card.dataset.idx = idx;
+
+        let thumbHtml = '';
+        let subTxt = '';
+        let keyAttr = '';
+        if (p.type === 'blank') {
+          thumbHtml = '<div class="blank-tag">Blank Page</div>';
+          subTxt = 'Inserted Blank';
+        } else {
+          const key = `${p.srcId}:${p.origNum}`;
+          const cached = thumbCache.get(key);
+          thumbHtml = cached
+            ? `<img src="${cached}" alt="Page ${p.origNum}" style="transform:rotate(${p.rot}deg);" />`
+            : `Orig P.${p.origNum}`;
+          keyAttr = `data-key="${key}" data-src="${p.srcId}" data-orig="${p.origNum}" data-rot="${p.rot}" data-loaded="${cached ? '1' : '0'}"`;
+          subTxt = multiSrc ? `${p.srcName.slice(0, 11)}… P.${p.origNum}` : `Orig P.${p.origNum}${p.rot ? ` • ${p.rot}°` : ''}`;
+        }
+
+        card.innerHTML = `
+          <span class="p-num">#${idx + 1}</span>
+          <button type="button" class="zoom-btn" data-zoom="${idx}" title="Inspect Page">🔍</button>
+          <div class="thumb-box" ${keyAttr}>${thumbHtml}</div>
+          <div class="p-sub" title="${esc(subTxt)}">${esc(subTxt)}</div>
+          <div class="card-acts">
+            <button type="button" class="c-btn" data-left="${idx}" title="Move Left" ${idx === 0 ? 'disabled' : ''}>←</button>
+            <button type="button" class="c-btn" data-right="${idx}" title="Move Right" ${idx === pages.length - 1 ? 'disabled' : ''}>→</button>
+            <button type="button" class="c-btn" data-rot="${idx}" title="Rotate 90°">↻</button>
+            <button type="button" class="c-btn" data-dup="${idx}" title="Duplicate">⧉</button>
+            <button type="button" class="c-btn del" data-del="${idx}" title="Delete">×</button>
+          </div>`;
+        frag.appendChild(card);
+        if (p.type === 'pdf' && !thumbCache.has(`${p.srcId}:${p.origNum}`)) {
+          observer.observe(card.querySelector('.thumb-box'));
+        }
+      });
+      pageGrid.appendChild(frag);
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    $('insertPdfBtn').addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); addFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+
+    async function addFiles(files) {
+      showErr(''); showInfo('');
+      if (typeof PDFLib === 'undefined' || typeof pdfjsLib === 'undefined') { showErr('PDF engines are still loading. Please try again in a second.'); return; }
+      ensureWorker();
+      const skipped = [];
+      const hadPages = pages.length > 0;
+      const newPages = [];
+
+      for (const file of Array.from(files)) {
+        if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) continue;
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const libDoc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: false });
+          const pdfJsDoc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+          const srcId = 's' + Math.random().toString(36).slice(2, 8);
+          const count = libDoc.getPageCount();
+          sources.set(srcId, { id: srcId, name: file.name, bytes, pdfJsDoc, pageCount: count });
+          if (!hadPages && !newPages.length) {
+            const cleanBase = (file.name.replace(/\.pdf$/i, '') || 'document').replace(/[\\/:*?"<>|]/g, '-');
+            outName.value = `${cleanBase}-organized.pdf`;
+          }
+          for (let i = 0; i < count; i++) {
+            newPages.push({ uid: uidSeq++, type: 'pdf', srcId, srcName: file.name, origIdx: i, origNum: i + 1, rot: 0, selected: false });
+          }
+        } catch {
+          skipped.push(file.name);
+        }
+      }
+
+      if (skipped.length) showErr(`Skipped password-protected or corrupted PDF(s): ${skipped.join(', ')}`);
+      if (newPages.length) {
+        if (hadPages) pushUndo();
+        else initialCount = newPages.length;
+        pages.push(...newPages);
+        dropZone.style.display = 'none';
+        workspace.style.display = 'block';
+        renderGrid();
+      }
+    }
+
+    pageGrid.addEventListener('click', async (e) => {
+      const t = e.target;
+      if (t.dataset.zoom !== undefined) {
+        e.stopPropagation();
+        const idx = parseInt(t.dataset.zoom, 10), p = pages[idx];
+        if (!p) return;
+        zoomTitle.textContent = p.type === 'blank' ? `Page #${idx + 1} (Blank Page)` : `Page #${idx + 1} (Original P.${p.origNum})`;
+        zoomModal.classList.add('open');
+        const ctx = zoomCanvas.getContext('2d');
+        if (p.type === 'blank') {
+          zoomCanvas.width = 420; zoomCanvas.height = 594;
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 420, 594);
+          ctx.fillStyle = '#94a3b8'; ctx.font = '700 20px Arial, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('Blank Page', 210, 297);
+          return;
+        }
+        const src = sources.get(p.srcId);
+        if (!src) return;
+        const pg = await src.pdfJsDoc.getPage(p.origNum);
+        const vp1 = pg.getViewport({ scale: 1, rotation: (pg.rotate + p.rot) % 360 });
+        const sc = Math.min(1.8, Math.max(0.8, (Math.min(window.innerWidth, 660) - 54) / vp1.width));
+        const vp = pg.getViewport({ scale: sc, rotation: (pg.rotate + p.rot) % 360 });
+        zoomCanvas.width = Math.round(vp.width); zoomCanvas.height = Math.round(vp.height);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, zoomCanvas.width, zoomCanvas.height);
+        await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+        return;
+      }
+      if (t.dataset.left !== undefined) {
+        e.stopPropagation(); const i = parseInt(t.dataset.left, 10);
+        if (i > 0) { pushUndo(); [pages[i - 1], pages[i]] = [pages[i], pages[i - 1]]; renderGrid(); }
+        return;
+      }
+      if (t.dataset.right !== undefined) {
+        e.stopPropagation(); const i = parseInt(t.dataset.right, 10);
+        if (i < pages.length - 1) { pushUndo(); [pages[i], pages[i + 1]] = [pages[i + 1], pages[i]]; renderGrid(); }
+        return;
+      }
+      if (t.dataset.rot !== undefined) {
+        e.stopPropagation(); const i = parseInt(t.dataset.rot, 10);
+        if (pages[i]) { pushUndo(); pages[i].rot = (pages[i].rot + 90) % 360; renderGrid(); }
+        return;
+      }
+      if (t.dataset.dup !== undefined) {
+        e.stopPropagation(); const i = parseInt(t.dataset.dup, 10);
+        if (pages[i]) { pushUndo(); pages.splice(i + 1, 0, { ...pages[i], uid: uidSeq++, selected: false }); renderGrid(); }
+        return;
+      }
+      if (t.dataset.del !== undefined) {
+        e.stopPropagation(); const i = parseInt(t.dataset.del, 10);
+        if (pages[i]) { pushUndo(); pages.splice(i, 1); renderGrid(); }
+        return;
+      }
+      const card = t.closest('.page-card');
+      if (card) {
+        const idx = parseInt(card.dataset.idx, 10);
+        if (pages[idx]) { pages[idx].selected = !pages[idx].selected; renderGrid(); }
+      }
+    });
+
+    pageGrid.addEventListener('dragstart', (e) => {
+      const c = e.target.closest('.page-card'); if (!c) return;
+      dragIdx = parseInt(c.dataset.idx, 10); c.classList.add('dragging');
+    });
+    pageGrid.addEventListener('dragover', (e) => {
+      e.preventDefault(); const c = e.target.closest('.page-card');
+      pageGrid.querySelectorAll('.page-card.over').forEach((x) => x.classList.remove('over'));
+      if (c && parseInt(c.dataset.idx, 10) !== dragIdx) c.classList.add('over');
+    });
+    pageGrid.addEventListener('drop', (e) => {
+      e.preventDefault(); const c = e.target.closest('.page-card');
+      pageGrid.querySelectorAll('.page-card.over').forEach((x) => x.classList.remove('over'));
+      if (!c || dragIdx < 0) return;
+      const to = parseInt(c.dataset.idx, 10);
+      if (to !== dragIdx) { pushUndo(); const [m] = pages.splice(dragIdx, 1); pages.splice(to, 0, m); renderGrid(); }
+      dragIdx = -1;
+    });
+    pageGrid.addEventListener('dragend', () => { dragIdx = -1; pageGrid.querySelectorAll('.dragging,.over').forEach((x) => x.classList.remove('dragging', 'over')); });
+
+    $('closeZoom').addEventListener('click', () => zoomModal.classList.remove('open'));
+    zoomModal.addEventListener('click', (e) => { if (e.target === zoomModal) zoomModal.classList.remove('open'); });
+
+    undoBtn.addEventListener('click', () => { if (!undoStack.length) return; redoStack.push(clonePages()); pages = undoStack.pop(); showInfo(''); renderGrid(); });
+    redoBtn.addEventListener('click', () => { if (!redoStack.length) return; undoStack.push(clonePages()); pages = redoStack.pop(); showInfo(''); renderGrid(); });
+    document.addEventListener('keydown', (e) => {
+      if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoBtn.click(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redoBtn.click(); }
+    });
+
+    $('revAllBtn').addEventListener('click', () => { if (pages.length < 2) return; pushUndo(); pages.reverse(); renderGrid(); });
+
+    $('addBlankBtn').addEventListener('click', async () => {
+      let w = 595.28, h = 841.89;
+      const ref = pages.find((p) => p.selected && p.type === 'pdf') || pages.find((p) => p.type === 'pdf');
+      if (ref) {
+        const src = sources.get(ref.srcId);
+        if (src) {
+          try { const pg = await src.pdfJsDoc.getPage(ref.origNum); const vp = pg.getViewport({ scale: 1 }); w = vp.width; h = vp.height; } catch {}
+        }
+      }
+      pushUndo();
+      let insertAt = pages.length;
+      for (let i = pages.length - 1; i >= 0; i--) { if (pages[i].selected) { insertAt = i + 1; break; } }
+      pages.splice(insertAt, 0, { uid: uidSeq++, type: 'blank', width: w, height: h, rot: 0, selected: false });
+      renderGrid();
+    });
+
+    findBlankBtn.addEventListener('click', async () => {
+      showErr(''); showInfo('');
+      const pdfItems = pages.filter((p) => p.type === 'pdf');
+      if (!pdfItems.length) return;
+      findBlankBtn.disabled = true; findBlankBtn.textContent = 'Scanning...';
+      progWrap.style.display = 'block'; progFill.style.width = '5%'; progText.textContent = 'Scanning pages for blanks...';
+
+      const blankKeys = new Set(), checked = new Map();
+      const c = document.createElement('canvas');
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+
+      try {
+        for (let i = 0; i < pages.length; i++) {
+          const p = pages[i];
+          if (p.type !== 'pdf') continue;
+          const key = `${p.srcId}:${p.origNum}`;
+          if (!checked.has(key)) {
+            progFill.style.width = `${Math.round(((i + 1) / pages.length) * 100)}%`;
+            progText.textContent = `Checking page ${i + 1} of ${pages.length}...`;
+            const src = sources.get(p.srcId);
+            const pg = await src.pdfJsDoc.getPage(p.origNum);
+            const vp1 = pg.getViewport({ scale: 1 });
+            const vp = pg.getViewport({ scale: Math.min(0.2, 110 / Math.max(vp1.width, vp1.height)) });
+            c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+            await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+            const d = ctx.getImageData(0, 0, c.width, c.height).data;
+            let ink = 0, total = d.length / 4;
+            for (let k = 0; k < d.length; k += 4) {
+              if (d[k] < 240 || d[k + 1] < 240 || d[k + 2] < 240) ink++;
+            }
+            const isBlank = (ink / total) < 0.003;
+            checked.set(key, isBlank);
+            if (isBlank) blankKeys.add(key);
+          }
+        }
+        c.width = 0; c.height = 0;
+        let found = 0;
+        pages.forEach((p) => {
+          const match = p.type === 'pdf' && blankKeys.has(`${p.srcId}:${p.origNum}`);
+          p.selected = match;
+          if (match) found++;
+        });
+        renderGrid();
+        showInfo(found ? `Found and selected ${found} blank page(s). Review them and click "🗑 Delete" to remove.` : 'Great news! No blank pages were detected in this PDF.');
+      } catch (err) {
+        console.error(err); showErr('Could not scan all pages.');
+      } finally {
+        findBlankBtn.disabled = false; findBlankBtn.textContent = '✨ Find Blank Pages';
+        setTimeout(() => { progWrap.style.display = 'none'; }, 500);
+      }
+    });
+
+    $('selAll').addEventListener('click', () => { pages.forEach((p) => { p.selected = true; }); renderGrid(); });
+    $('selNone').addEventListener('click', () => { pages.forEach((p) => { p.selected = false; }); renderGrid(); });
+    $('selOdd').addEventListener('click', () => { pages.forEach((p, i) => { p.selected = (i + 1) % 2 === 1; }); renderGrid(); });
+    $('selEven').addEventListener('click', () => { pages.forEach((p, i) => { p.selected = (i + 1) % 2 === 0; }); renderGrid(); });
+    $('selInv').addEventListener('click', () => { pages.forEach((p) => { p.selected = !p.selected; }); renderGrid(); });
+
+    $('applyRangeBtn').addEventListener('click', () => {
+      showErr('');
+      const s = rangeInput.value.trim();
+      if (!s) { pages.forEach((p) => { p.selected = false; }); renderGrid(); return; }
+      const picked = new Set();
+      for (const part of s.split(',')) {
+        const pt = part.trim(); if (!pt) continue;
+        const m1 = pt.match(/^(\d+)$/), m2 = pt.match(/^(\d+)\s*-\s*(\d+)$/);
+        if (m1) { const n = parseInt(m1[1], 10); if (n < 1 || n > pages.length) { showErr(`Page ${n} is out of range (1–${pages.length}).`); return; } picked.add(n); }
+        else if (m2) {
+          const a = parseInt(m2[1], 10), b = parseInt(m2[2], 10);
+          if (a < 1 || b < 1 || a > pages.length || b > pages.length) { showErr(`Range "${pt}" is out of range (1–${pages.length}).`); return; }
+          for (let k = Math.min(a, b); k <= Math.max(a, b); k++) picked.add(k);
+        } else { showErr(`Invalid range "${pt}". Example: 1-3, 5`); return; }
+      }
+      pages.forEach((p, i) => { p.selected = picked.has(i + 1); });
+      renderGrid();
+    });
+
+    $('bulkDel').addEventListener('click', () => { pushUndo(); pages = pages.filter((p) => !p.selected); showInfo(''); renderGrid(); });
+    $('bulkKeep').addEventListener('click', () => { pushUndo(); pages = pages.filter((p) => p.selected); pages.forEach((p) => { p.selected = false; }); renderGrid(); });
+    $('bulkRotL').addEventListener('click', () => { pushUndo(); pages.forEach((p) => { if (p.selected) p.rot = (p.rot + 270) % 360; }); renderGrid(); });
+    $('bulkRotR').addEventListener('click', () => { pushUndo(); pages.forEach((p) => { if (p.selected) p.rot = (p.rot + 90) % 360; }); renderGrid(); });
+    $('bulkDup').addEventListener('click', () => {
+      pushUndo();
+      const next = [];
+      pages.forEach((p) => { next.push(p); if (p.selected) next.push({ ...p, uid: uidSeq++, selected: false }); });
+      pages = next; renderGrid();
+    });
+    $('bulkMoveBtn').addEventListener('click', () => {
+      const target = Math.max(1, Math.min(pages.length, parseInt(movePosInput.value, 10) || 1));
+      const picked = pages.filter((p) => p.selected);
+      if (!picked.length) return;
+      pushUndo();
+      const rest = pages.filter((p) => !p.selected);
+      const insertIdx = Math.min(rest.length, target - 1);
+      rest.splice(insertIdx, 0, ...picked);
+      pages = rest; renderGrid();
+    });
+
+    $('clearBtn').addEventListener('click', () => {
+      sources.forEach((s) => { try { s.pdfJsDoc.destroy(); } catch {} });
+      sources.clear(); thumbCache.clear(); pages = []; undoStack = []; redoStack = []; initialCount = 0;
+      if (outUrl) { URL.revokeObjectURL(outUrl); outUrl = null; }
+      showErr(''); showInfo(''); resultCard.style.display = 'none'; renderGrid();
+    });
+
+    saveBtn.addEventListener('click', async () => {
+      showErr('');
+      if (!pages.length) return;
+      saveBtn.disabled = true; saveBtn.textContent = 'Building PDF...';
+      progWrap.style.display = 'block'; resultCard.style.display = 'none';
+      progFill.style.width = '8%'; progText.textContent = 'Loading source documents...';
+
+      try {
+        const { PDFDocument, degrees } = PDFLib;
+        const outDoc = await PDFDocument.create();
+        const loadedLibs = new Map();
+        const neededSrcs = new Set(pages.filter((p) => p.type === 'pdf').map((p) => p.srcId));
+
+        for (const sid of neededSrcs) {
+          const s = sources.get(sid);
+          if (s) loadedLibs.set(sid, await PDFDocument.load(s.bytes));
+        }
+
+        for (let i = 0; i < pages.length; i++) {
+          const p = pages[i];
+          progFill.style.width = `${Math.round(12 + ((i + 1) / pages.length) * 80)}%`;
+          progText.textContent = `Assembling page ${i + 1} of ${pages.length}...`;
+          if (p.type === 'blank') {
+            outDoc.addPage([p.width || 595.28, p.height || 841.89]);
+          } else {
+            const srcLib = loadedLibs.get(p.srcId);
+            const [copied] = await outDoc.copyPages(srcLib, [p.origIdx]);
+            if (p.rot) {
+              const cur = copied.getRotation().angle || 0;
+              copied.setRotation(degrees((cur + p.rot) % 360));
+            }
+            outDoc.addPage(copied);
+          }
+        }
+
+        if (stripMeta.checked) {
+          outDoc.setTitle(''); outDoc.setAuthor(''); outDoc.setSubject('');
+          outDoc.setKeywords([]); outDoc.setProducer(''); outDoc.setCreator('');
+        } else {
+          outDoc.setProducer('Creative North Labs');
+          outDoc.setCreator('Creative North Labs Organize PDF');
+        }
+
+        progFill.style.width = '96%'; progText.textContent = 'Finalizing lossless PDF...';
+        const saved = await outDoc.save({ useObjectStreams: true });
+        const blob = new Blob([saved], { type: 'application/pdf' });
+        if (outUrl) URL.revokeObjectURL(outUrl);
+        outUrl = URL.createObjectURL(blob);
+
+        let fname = (outName.value.trim() || 'organized-document').replace(/[\\/:*?"<>|]/g, '-');
+        if (!fname.toLowerCase().endsWith('.pdf')) fname += '.pdf';
+
+        resTitle.textContent = fname;
+        resMeta.textContent = `${pages.length} page(s) • ${fmtSize(blob.size)} • 100% Lossless`;
+        dlBtn.href = outUrl; dlBtn.download = fname;
+        previewBtn.href = outUrl;
+        progFill.style.width = '100%'; progText.textContent = 'Done!';
+        resultCard.style.display = 'block';
+        resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        console.error(err);
+        showErr('Could not save the organized PDF. Please verify your source files and try again.');
+      } finally {
+        saveBtn.disabled = false; saveBtn.textContent = 'Save Organized PDF';
+        setTimeout(() => { progWrap.style.display = 'none'; }, 600);
+      }
+    });
+  </script>
+</body>
+</html>

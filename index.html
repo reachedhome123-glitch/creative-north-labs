@@ -437,7 +437,7 @@
             <li><a href="#tools" data-jump="image">Image Compressor</a></li>
             <li><a href="#tools" data-jump="pdf">Merge PDF</a></li>
             <li><a href="#tools" data-jump="pdf">Images to PDF</a></li>
-          </ul>
+                    </ul>
         </div>
 
         <div class="footer-col">
@@ -453,17 +453,17 @@
         <div class="footer-col">
           <h5>Company &amp; Legal</h5>
           <ul>
-            <li><a href="#privacy">Privacy Architecture</a></li>
-            <li><a href="#how-it-works">How It Works</a></li>
-            <li><a href="#" class="legal-soon">Privacy Policy</a></li>
-            <li><a href="#" class="legal-soon">Terms &amp; Contact</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="privacy.html">Privacy Policy</a></li>
+            <li><a href="terms.html">Terms of Use</a></li>
+            <li><a href="contact.html">Contact Us</a></li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom">
         <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
-        <span>100% Client-Side • Zero Uploads</span>
+        <span>100% Client-Side &middot; Zero Uploads</span>
       </div>
     </div>
   </footer>
@@ -547,22 +547,14 @@
       toast.textContent = msg;
       toast.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+            toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
     }
 
     document.querySelectorAll('.card[data-status="soon"]').forEach((card) => {
       card.addEventListener('click', () => {
-        showToast(`🚀 "${card.querySelector('h3').textContent}" is launching soon!`);
-      });
-    });
-
-    document.querySelectorAll('.legal-soon').forEach((link) => {
-      link.addEventListener('click', (e) => {
-        e.preventDefault();
-        showToast('Legal & Contact pages will be published right before AdSense setup.');
+        showToast(`🚀 ${card.querySelector('h3').textContent} is launching soon!`);
       });
     });
   </script>
 </body>
 </html>
-

@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Add Page Numbers to PDF (Live Preview, Mirror & Roman) — Creative North Labs</title>
+  <meta name="description" content="Insert crisp page numbers into PDF headers or footers locally in your browser. Includes live preview, cover page skip, facing-page mirroring, Roman numerals, and background mask." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <style>
+    .tool-main { max-width: 980px; margin: 28px auto 64px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.92rem; margin-bottom: 16px; }
+    .tool-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+    .tool-head { margin-bottom: 18px; }
+    .tool-head h1 { font-size: clamp(1.45rem, 3vw, 1.95rem); font-weight: 800; margin-bottom: 6px; }
+    .tool-head p { color: var(--muted); font-size: 0.94rem; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 38px 20px; text-align: center; background: var(--bg); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone input { display: none; }
+    .drop-btn { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; padding: 10px 22px; border-radius: 10px; font-weight: 600; font-size: 0.94rem; }
+    .err-bar { display: none; margin-top: 14px; padding: 11px 14px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-size: 0.86rem; font-weight: 600; }
+    .workspace { display: none; margin-top: 16px; }
+    .doc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; }
+    .doc-title { font-weight: 700; font-size: 0.94rem; word-break: break-word; }
+    .doc-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .studio-grid { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 820px) { .studio-grid { grid-template-columns: 1fr; } }
+    .preview-card { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .prev-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.8rem; }
+    .status-pill { padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
+    .status-pill.skip { background: var(--surface-2); color: var(--muted); }
+    .stage { position: relative; min-height: 310px; max-height: 470px; display: flex; align-items: center; justify-content: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; overflow: hidden; }
+    .stage canvas { max-width: 100%; max-height: 445px; width: auto; height: auto; border-radius: 4px; box-shadow: 0 6px 20px rgba(0,0,0,0.16); display: block; background: #fff; }
+    .prev-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 10px; }
+    .mini-btn { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .mini-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .panel { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .panel-title { font-size: 0.82rem; font-weight: 800; color: var(--text); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .pos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 12px; }
+    .pos-btn { padding: 9px 6px; border-radius: 9px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: all 0.15s; }
+    .pos-btn.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+    .field label { display: block; font-size: 0.77rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; font-size: 0.86rem; background: var(--surface); color: var(--text); outline: none; }
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+    .field input.bad { border-color: #e11d48; background: #fff1f2; color: #b91c1c; }
+    .field input[type="color"] { height: 38px; padding: 3px; cursor: pointer; }
+    .chk-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chk-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); font-size: 0.79rem; font-weight: 600; cursor: pointer; }
+    .hint { font-size: 0.75rem; color: var(--muted); margin-top: 6px; line-height: 1.45; }
+    .prog-wrap { display: none; margin: 12px 0; }
+    .prog-track { width: 100%; height: 9px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
+    .prog-text { font-size: 0.8rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; cursor: pointer; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .result-card { display: none; margin-top: 20px; padding: 16px; border-radius: 14px; background: var(--bg); border: 1.5px solid #16a34a; }
+    .res-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .res-badge { padding: 4px 10px; border-radius: 999px; background: var(--success-bg); color: var(--success-text); font-size: 0.78rem; font-weight: 700; }
+    .info-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .info-card h2 { font-size: 1.2rem; margin-bottom: 10px; }
+    .info-card p, .info-card li { font-size: 0.92rem; color: var(--muted); line-height: 1.65; }
+    .info-card ul { padding-left: 18px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="/" class="logo"><span class="logo-mark">CN</span>Creative North <span>Labs</span></a>
+      <div class="nav-actions">
+        <a href="/" class="tab-btn">All Tools</a>
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container tool-main">
+    <a href="/" class="back-link">&larr; Back to All Tools</a>
+
+    <div class="tool-box">
+      <div class="tool-head">
+        <h1>Add Page Numbers to PDF</h1>
+        <p>Stamp crisp, rotation-accurate page numbers into PDF headers or footers with live preview, cover skipping, book mirroring, and Roman numerals. 100% private.</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <p style="font-weight:700;font-size:1.05rem;">Tap or Drag &amp; Drop your PDF file here</p>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:4px;">Live Visual Preview • Rotation-Safe • 100% Lossless Vector Output</p>
+        <span class="drop-btn">Select PDF File</span>
+        <input type="file" id="fileInput" accept="application/pdf,.pdf" />
+      </div>
+
+      <div class="err-bar" id="errBar"></div>
+
+      <div class="workspace" id="workspace">
+        <div class="doc-bar">
+          <div>
+            <div class="doc-title" id="docTitle">-</div>
+            <div class="doc-sub" id="docSub">-</div>
+          </div>
+          <button type="button" class="btn btn-ghost" id="changeBtn" style="padding:8px 14px;font-size:0.82rem;">Change PDF</button>
+        </div>
+
+        <div class="studio-grid">
+          <div class="preview-card">
+            <div class="prev-top">
+              <strong id="prevPageLabel">Page 1 of 1</strong>
+              <span class="status-pill" id="prevStampPill">Stamp: 1</span>
+            </div>
+            <div class="stage"><canvas id="previewCanvas"></canvas></div>
+            <div class="prev-nav">
+              <button type="button" class="mini-btn" id="pFirst" title="First Page">⏮</button>
+              <button type="button" class="mini-btn" id="pPrev">&larr; Prev</button>
+              <span id="prevInfo" style="font-size:0.76rem;color:var(--muted);font-weight:600;">Live Preview</span>
+              <button type="button" class="mini-btn" id="pNext">Next &rarr;</button>
+              <button type="button" class="mini-btn" id="pLast" title="Last Page">⏭</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="panel">
+              <div class="panel-title">1. Position &amp; Book Mirroring</div>
+              <div class="pos-grid" id="posGrid">
+                <button type="button" class="pos-btn" data-pos="tl">↖ Top Left</button>
+                <button type="button" class="pos-btn" data-pos="tc">↑ Top Center</button>
+                <button type="button" class="pos-btn" data-pos="tr">↗ Top Right</button>
+                <button type="button" class="pos-btn" data-pos="bl">↙ Bottom Left</button>
+                <button type="button" class="pos-btn active" data-pos="bc">↓ Bottom Center</button>
+                <button type="button" class="pos-btn" data-pos="br">↘ Bottom Right</button>
+              </div>
+              <div class="control-grid">
+                <div class="field">
+                  <label for="marginY">Vertical Margin: <span id="myVal">22</span> pt</label>
+                  <input type="range" id="marginY" min="8" max="72" value="22" />
+                </div>
+                <div class="field">
+                  <label for="marginX">Side Margin: <span id="mxVal">28</span> pt</label>
+                  <input type="range" id="marginX" min="10" max="90" value="28" />
+                </div>
+              </div>
+              <div class="chk-row">
+                <label class="chk-pill"><input type="checkbox" id="facingMode" /> Facing Pages (Mirror Left/Right on Even Pages)</label>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">2. Format &amp; Styling</div>
+              <div class="control-grid">
+                <div class="field">
+                  <label for="fmtPreset">Number Format</label>
+                  <select id="fmtPreset">
+                    <option value="{n}">1, 2, 3</option>
+                    <option value="{n} / {total}" selected>1 / 10</option>
+                    <option value="Page {n}">Page 1</option>
+                    <option value="Page {n} of {total}">Page 1 of 10</option>
+                    <option value="- {n} -">- 1 -</option>
+                    <option value="{roman}">Roman Lower (i, ii, iii)</option>
+                    <option value="{ROMAN}">Roman Upper (I, II, III)</option>
+                    <option value="DOC-{pad4}">Bates (DOC-0001)</option>
+                    <option value="custom">Custom Template...</option>
+                  </select>
+                </div>
+                <div class="field" id="customWrap" style="display:none;">
+                  <label for="customTpl">Custom Template</label>
+                  <input type="text" id="customTpl" value="Page {n} of {total}" maxlength="60" />
+                </div>
+                <div class="field">
+                  <label for="fontFamily">Font Style</label>
+                  <select id="fontFamily">
+                    <option value="Helvetica">Helvetica (Clean Sans)</option>
+                    <option value="HelveticaBold" selected>Helvetica Bold</option>
+                    <option value="TimesRoman">Times New Roman (Classic)</option>
+                    <option value="TimesRomanBold">Times Bold</option>
+                    <option value="Courier">Courier (Monospace)</option>
+                    <option value="CourierBold">Courier Bold</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fontSize">Font Size: <span id="fsVal">11</span> pt</label>
+                  <input type="range" id="fontSize" min="7" max="28" value="11" />
+                </div>
+                <div class="field">
+                  <label for="textColor">Text Color</label>
+                  <input type="color" id="textColor" value="#1e293b" />
+                </div>
+                <div class="field">
+                  <label for="opacitySlider">Opacity: <span id="opVal">100</span>%</label>
+                  <input type="range" id="opacitySlider" min="20" max="100" value="100" />
+                </div>
+              </div>
+              <div class="chk-row">
+                <label class="chk-pill"><input type="checkbox" id="bgPill" /> Clean Background Box (Masks old footers)</label>
+                <div class="field" id="bgColWrap" style="display:none;width:110px;">
+                  <input type="color" id="bgColor" value="#ffffff" title="Background Box Color" />
+                </div>
+              </div>
+              <div class="hint" id="tplHint" style="display:none;">Tokens: <code>{n}</code> number, <code>{total}</code> numbered count, <code>{p}</code> physical page, <code>{P}</code> total pages, <code>{roman}</code>, <code>{ROMAN}</code>, <code>{pad4}</code>.</div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title">3. Page Range &amp; Cover Skipping</div>
+              <div class="control-grid">
+                <div class="field">
+                  <label for="skipFirst">Skip First N Pages (Cover/TOC)</label>
+                  <input type="number" id="skipFirst" value="0" min="0" />
+                </div>
+                <div class="field">
+                  <label for="startNum">Start Numbering At</label>
+                  <input type="number" id="startNum" value="1" min="1" max="99999" />
+                </div>
+                <div class="field">
+                  <label for="parityFilter">Apply To</label>
+                  <select id="parityFilter">
+                    <option value="all">All Selected Pages</option>
+                    <option value="odd">Odd Pages Only</option>
+                    <option value="even">Even Pages Only</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="rangeInput">Custom Range (Optional)</label>
+                  <input type="text" id="rangeInput" placeholder="All (e.g. 2-12, 15)" />
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="control-grid">
+                <div class="field">
+                  <label for="outName">Output PDF File Name</label>
+                  <input type="text" id="outName" value="numbered-document.pdf" maxlength="80" />
+                </div>
+                <div style="font-size:0.8rem;color:var(--muted);padding-bottom:6px;" id="planSummary">-</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="prog-wrap" id="progWrap">
+          <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+          <div class="prog-text" id="progText">Applying page numbers...</div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="applyBtn">Add Page Numbers</button>
+          <button type="button" class="btn btn-ghost" id="resetBtn">Reset Settings</button>
+        </div>
+
+        <div class="result-card" id="resultCard">
+          <div class="res-top">
+            <div>
+              <strong id="resTitle" style="font-size:0.96rem;">numbered-document.pdf</strong>
+              <div id="resMeta" style="font-size:0.82rem;color:var(--muted);margin-top:2px;">-</div>
+            </div>
+            <span class="res-badge">Numbered Successfully</span>
+          </div>
+          <div class="actions">
+            <a class="btn btn-success" id="dlBtn" download="numbered-document.pdf">Download Numbered PDF</a>
+            <a class="btn btn-ghost" id="previewBtn" target="_blank" rel="noopener">Preview PDF</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="info-card">
+      <h2>How Smart Browser-Based PDF Pagination Works</h2>
+      <p>Every page number is stamped directly as crisp vector text inside your browser using PDF-Lib—zero uploads, zero blur, and full preservation of searchable text and hyperlinks.</p>
+      <ul>
+        <li><strong>Rotation-Safe Alignment:</strong> Automatically calculates CropBox and 90°/180°/270° page rotations so numbers stay upright and properly aligned on mixed landscape and portrait documents.</li>
+        <li><strong>Cover Skip &amp; Book Mirroring:</strong> Skip cover sheets or tables of contents effortlessly, start numbering at 1 (or Roman <code>i</code>), and mirror left/right corners for double-sided book printing.</li>
+        <li><strong>Clean Background Mask:</strong> Enable the background pill box to neatly cover existing footers or dark scanned edges so your new numbering always stays readable.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>&copy; 2026 Creative North Labs. All rights reserved.</span>
+        <span>100% Client-Side • Zero Uploads</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('cnl-theme') === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    themeToggle.addEventListener('click', () => {
+      const d = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (d) { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('cnl-theme', 'light'); themeToggle.textContent = '🌙'; }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('cnl-theme', 'dark'); themeToggle.textContent = '☀️'; }
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone'), fileInput = $('fileInput'), errBar = $('errBar'), workspace = $('workspace');
+    const docTitle = $('docTitle'), docSub = $('docSub'), prevPageLabel = $('prevPageLabel'), prevStampPill = $('prevStampPill');
+    const previewCanvas = $('previewCanvas'), prevInfo = $('prevInfo');
+     const marginY = $('marginY'), myVal = $('myVal'), marginX = $('marginX'), mxVal = $('mxVal'), facingMode = $('facingMode');
+    const fmtPreset = $('fmtPreset'), customWrap = $('customWrap'), customTpl = $('customTpl'), tplHint = $('tplHint');
+    const fontFamily = $('fontFamily'), fontSize = $('fontSize'), fsVal = $('fsVal'), textColor = $('textColor');
+    const opacitySlider = $('opacitySlider'), opVal = $('opVal'), bgPill = $('bgPill'), bgColWrap = $('bgColWrap'), bgColor = $('bgColor');
+    const skipFirst = $('skipFirst'), startNum = $('startNum'), parityFilter = $('parityFilter'), rangeInput = $('rangeInput');
+    const outName = $('outName'), planSummary = $('planSummary'), progWrap = $('progWrap'), progFill = $('progFill'), progText = $('progText');
+    const applyBtn = $('applyBtn'), resultCard = $('resultCard'), resTitle = $('resTitle'), resMeta = $('resMeta'), dlBtn = $('dlBtn'), previewBtn = $('previewBtn');
+
+    let pdfBytes = null, pdfJsDoc = null, totalPages = 0, curPreviewPage = 1, pos = 'bc', outUrl = null;
+    let cachedBase = null, cachedBasePage = -1, cachedScale = 1, cachedPtW = 595, cachedPtH = 842, renderSeq = 0;
+
+    const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+    const showErr = (m) => { errBar.textContent = m; errBar.style.display = m ? 'block' : 'none'; };
+
+    function toRoman(num) {
+      if (num < 1 || num > 3999) return String(num);
+      const map = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
+      let n = num, out = '';
+      for (const [v, s] of map) { while (n >= v) { out += s; n -= v; } }
+      return out;
+    }
+
+    function hexToRgb01(hex) {
+      const h = (hex || '#1e293b').replace('#', '');
+      return { r: parseInt(h.slice(0, 2), 16) / 255, g: parseInt(h.slice(2, 4), 16) / 255, b: parseInt(h.slice(4, 6), 16) / 255 };
+    }
+
+    function safeWinAnsi(str) {
+      return String(str).replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
+    }
+
+    function parseRangeSet(str, max) {
+      const s = (str || '').trim();
+      if (!s) return null;
+      const set = new Set();
+      for (const part of s.split(',')) {
+        const pt = part.trim(); if (!pt) continue;
+        const m1 = pt.match(/^(\d+)$/), m2 = pt.match(/^(\d+)\s*-\s*(\d+)$/);
+        if (m1) { const n = parseInt(m1[1], 10); if (n < 1 || n > max) return 'ERR'; set.add(n); }
+        else if (m2) {
+          const a = parseInt(m2[1], 10), b = parseInt(m2[2], 10);
+          if (a < 1 || b < 1 || a > max || b > max) return 'ERR';
+          for (let k = Math.min(a, b); k <= Math.max(a, b); k++) set.add(k);
+        } else return 'ERR';
+      }
+      return set;
+    }
+
+    function buildPageMap() {
+      const skip = Math.max(0, parseInt(skipFirst.value, 10) || 0);
+      const start = Math.max(1, parseInt(startNum.value, 10) || 1);
+      const parity = parityFilter.value;
+      const customSet = parseRangeSet(rangeInput.value, totalPages);
+      rangeInput.classList.toggle('bad', customSet === 'ERR');
+
+      const targets = [];
+      if (customSet !== 'ERR') {
+        for (let p = 1; p <= totalPages; p++) {
+          if (p <= skip) continue;
+          if (customSet && !customSet.has(p)) continue;
+          if (parity === 'odd' && p % 2 === 0) continue;
+          if (parity === 'even' && p % 2 === 1) continue;
+          targets.push(p);
+        }
+      }
+
+      const tpl = fmtPreset.value === 'custom' ? (customTpl.value || '{n}') : fmtPreset.value;
+      const totalNum = targets.length;
+      const map = new Map();
+      targets.forEach((p, idx) => {
+        const n = start + idx;
+        const rom = toRoman(n);
+        const label = safeWinAnsi(
+          tpl.replace(/\{n\}/g, String(n))
+             .replace(/\{total\}/g, String(totalNum))
+             .replace(/\{p\}/g, String(p))
+             .replace(/\{P\}/g, String(totalPages))
+             .replace(/\{ROMAN\}/g, rom)
+             .replace(/\{roman\}/g, rom.toLowerCase())
+             .replace(/\{pad4\}/g, String(n).padStart(4, '0'))
+        );
+        map.set(p, label);
+      });
+      return { map, valid: customSet !== 'ERR', count: targets.length };
+    }
+
+    function effectivePos(pNum) {
+      if (!facingMode.checked || pos[1] === 'c') return pos;
+      if (pNum % 2 === 0) return pos[0] + (pos[1] === 'r' ? 'l' : 'r');
+      return pos;
+    }
+
+    function canvasFontCss(ptSize) {
+      const px = ptSize * cachedScale;
+      const f = fontFamily.value;
+      if (f === 'Helvetica') return `400 ${px}px Helvetica, Arial, sans-serif`;
+      if (f === 'HelveticaBold') return `700 ${px}px Helvetica, Arial, sans-serif`;
+      if (f === 'TimesRoman') return `400 ${px}px "Times New Roman", Georgia, serif`;
+      if (f === 'TimesRomanBold') return `700 ${px}px "Times New Roman", Georgia, serif`;
+      if (f === 'Courier') return `400 ${px}px "Courier New", monospace`;
+      return `700 ${px}px "Courier New", monospace`;
+    }
+
+    function drawOverlayPreview() {
+      if (!cachedBase) return;
+      const { map, valid, count } = buildPageMap();
+      planSummary.textContent = valid ? `Numbering ${count} of ${totalPages} page(s)` : 'Check invalid page range!';
+      prevPageLabel.textContent = `Page ${curPreviewPage} of ${totalPages}`;
+      $('pFirst').disabled = curPreviewPage <= 1;
+      $('pPrev').disabled = curPreviewPage <= 1;
+      $('pNext').disabled = curPreviewPage >= totalPages;
+      $('pLast').disabled = curPreviewPage >= totalPages;
+
+      previewCanvas.width = cachedBase.width;
+      previewCanvas.height = cachedBase.height;
+      const ctx = previewCanvas.getContext('2d');
+      ctx.drawImage(cachedBase, 0, 0);
+
+      const label = map.get(curPreviewPage);
+      if (!label) {
+        prevStampPill.textContent = 'Skipped (No Number)';
+        prevStampPill.className = 'status-pill skip';
+        prevInfo.textContent = `${Math.round(cachedPtW)}×${Math.round(cachedPtH)} pt`;
+        return;
+      }
+
+      const effPos = effectivePos(curPreviewPage);
+      prevStampPill.textContent = `Stamp: ${label}`;
+      prevStampPill.className = 'status-pill';
+      prevInfo.textContent = facingMode.checked && pos[1] !== 'c'
+        ? (curPreviewPage % 2 === 0 ? 'Even (Mirrored)' : 'Odd Page')
+        : `${Math.round(cachedPtW)}×${Math.round(cachedPtH)} pt`;
+
+      const fs = parseInt(fontSize.value, 10) || 11;
+      const mx = parseInt(marginX.value, 10) || 28;
+      const my = parseInt(marginY.value, 10) || 22;
+      const alpha = (parseInt(opacitySlider.value, 10) || 100) / 100;
+
+      ctx.save();
+      ctx.font = canvasFontCss(fs);
+      const twPt = ctx.measureText(label).width / cachedScale;
+      const u = effPos[1] === 'l' ? mx : effPos[1] === 'r' ? cachedPtW - mx - twPt : (cachedPtW - twPt) / 2;
+      const v = effPos[0] === 't' ? cachedPtH - my - fs * 0.78 : my;
+
+      ctx.globalAlpha = alpha;
+      if (bgPill.checked) {
+        const px = 5, py = 3;
+        const bx = (u - px) * cachedScale;
+        const by = (cachedPtH - (v + fs * 0.78 + py)) * cachedScale;
+        ctx.fillStyle = bgColor.value || '#ffffff';
+        ctx.fillRect(bx, by, (twPt + px * 2) * cachedScale, (fs * 0.78 + py * 2) * cachedScale);
+      }
+
+      ctx.fillStyle = textColor.value || '#1e293b';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(label, u * cachedScale, (cachedPtH - v) * cachedScale);
+      ctx.restore();
+    }
+
+    async function loadPreviewPage(pNum) {
+      if (!pdfJsDoc) return;
+      curPreviewPage = Math.max(1, Math.min(totalPages, pNum));
+      const seq = ++renderSeq;
+      if (cachedBasePage === curPreviewPage && cachedBase) { drawOverlayPreview(); return; }
+      try {
+        const page = await pdfJsDoc.getPage(curPreviewPage);
+        if (seq !== renderSeq) return;
+        const vp1 = page.getViewport({ scale: 1 });
+        cachedPtW = vp1.width; cachedPtH = vp1.height;
+        cachedScale = Math.min(1.5, 420 / Math.max(vp1.width, vp1.height));
+        const vp = page.getViewport({ scale: cachedScale });
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(vp.width));
+        c.height = Math.max(1, Math.round(vp.height));
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        if (seq !== renderSeq) return;
+        cachedBase = c; cachedBasePage = curPreviewPage;
+        drawOverlayPreview();
+      } catch (err) { console.error(err); }
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    $('changeBtn').addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); if (e.dataTransfer.files[0]) loadPdf(e.dataTransfer.files[0]); });
+    fileInput.addEventListener('change', (e) => { if (e.target.files[0]) loadPdf(e.target.files[0]); fileInput.value = ''; });
+
+    async function loadPdf(file) {
+      showErr('');
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) { showErr('Please select a valid PDF file.'); return; }
+      if (typeof PDFLib === 'undefined' || typeof pdfjsLib === 'undefined') { showErr('PDF engines are still loading. Please try again in a second.'); return; }
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: false });
+        if (pdfJsDoc) { try { pdfJsDoc.destroy(); } catch {} }
+        if (outUrl) { URL.revokeObjectURL(outUrl); outUrl = null; }
+        pdfBytes = bytes;
+        totalPages = doc.getPageCount();
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        pdfJsDoc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+        cachedBase = null; cachedBasePage = -1;
+        skipFirst.max = Math.max(0, totalPages - 1);
+        const cleanBase = (file.name.replace(/\.pdf$/i, '') || 'document').replace(/[\\/:*?"<>|]/g, '-');
+        outName.value = `${cleanBase}-numbered.pdf`;
+        docTitle.textContent = file.name;
+        docSub.textContent = `${totalPages} page(s) • ${fmtSize(file.size)}`;
+        dropZone.style.display = 'none';
+        workspace.style.display = 'block';
+        resultCard.style.display = 'none';
+        await loadPreviewPage(1);
+      } catch (err) {
+        console.error(err);
+        showErr('Could not open this PDF. It may be password-protected or corrupted.');
+      }
+    }
+
+    $('posGrid').addEventListener('click', (e) => {
+      const p = e.target.dataset.pos; if (!p) return;
+      pos = p;
+      document.querySelectorAll('.pos-btn').forEach((b) => b.classList.toggle('active', b.dataset.pos === p));
+      drawOverlayPreview();
+    });
+
+    $('pFirst').addEventListener('click', () => loadPreviewPage(1));
+    $('pPrev').addEventListener('click', () => loadPreviewPage(curPreviewPage - 1));
+    $('pNext').addEventListener('click', () => loadPreviewPage(curPreviewPage + 1));
+    $('pLast').addEventListener('click', () => loadPreviewPage(totalPages));
+
+    fmtPreset.addEventListener('change', () => {
+      const isC = fmtPreset.value === 'custom';
+      customWrap.style.display = isC ? 'block' : 'none';
+      tplHint.style.display = isC ? 'block' : 'none';
+      drawOverlayPreview();
+    });
+    bgPill.addEventListener('change', () => { bgColWrap.style.display = bgPill.checked ? 'block' : 'none'; drawOverlayPreview(); });
+    marginY.addEventListener('input', () => { myVal.textContent = marginY.value; drawOverlayPreview(); });
+    marginX.addEventListener('input', () => { mxVal.textContent = marginX.value; drawOverlayPreview(); });
+    fontSize.addEventListener('input', () => { fsVal.textContent = fontSize.value; drawOverlayPreview(); });
+    opacitySlider.addEventListener('input', () => { opVal.textContent = opacitySlider.value; drawOverlayPreview(); });
+
+    [facingMode, customTpl, fontFamily, textColor, bgColor, skipFirst, startNum, parityFilter, rangeInput].forEach((el) => {
+      el.addEventListener('input', drawOverlayPreview);
+      el.addEventListener('change', drawOverlayPreview);
+    });
+
+    $('resetBtn').addEventListener('click', () => {
+      pos = 'bc';
+      document.querySelectorAll('.pos-btn').forEach((b) => b.classList.toggle('active', b.dataset.pos === 'bc'));
+      marginY.value = 22; myVal.textContent = '22';
+      marginX.value = 28; mxVal.textContent = '28';
+      facingMode.checked = false;
+      fmtPreset.value = '{n} / {total}'; customWrap.style.display = 'none'; tplHint.style.display = 'none';
+      fontFamily.value = 'HelveticaBold';
+      fontSize.value = 11; fsVal.textContent = '11';
+      textColor.value = '#1e293b';
+      opacitySlider.value = 100; opVal.textContent = '100';
+      bgPill.checked = false; bgColWrap.style.display = 'none'; bgColor.value = '#ffffff';
+      skipFirst.value = 0; startNum.value = 1; parityFilter.value = 'all'; rangeInput.value = '';
+      showErr(''); drawOverlayPreview();
+    });
+
+    function visToPdf(u, v, bx, by, bw, bh, rot) {
+      if (rot === 90) return { x: bx + bw - v, y: by + u };
+      if (rot === 180) return { x: bx + bw - u, y: by + bh - v };
+      if (rot === 270) return { x: bx + v, y: by + bh - u };
+      return { x: bx + u, y: by + v };
+    }
+
+    applyBtn.addEventListener('click', async () => {
+      showErr('');
+      if (!pdfBytes) return;
+      const { map, valid, count } = buildPageMap();
+      if (!valid) { showErr(`Invalid custom range "${rangeInput.value}". Enter pages between 1 and ${totalPages}.`); return; }
+      if (!count) { showErr('No pages selected for numbering. Adjust Skip First N Pages or Custom Range.'); return; }
+
+      applyBtn.disabled = true; applyBtn.textContent = 'Stamping...';
+      progWrap.style.display = 'block'; resultCard.style.display = 'none';
+      progFill.style.width = '10%'; progText.textContent = 'Loading PDF document...';
+
+      try {
+        const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
+        const doc = await PDFDocument.load(pdfBytes);
+        const font = await doc.embedFont(StandardFonts[fontFamily.value] || StandardFonts.HelveticaBold);
+        const fs = parseInt(fontSize.value, 10) || 11;
+        const mx = parseInt(marginX.value, 10) || 28;
+        const my = parseInt(marginY.value, 10) || 22;
+        const alpha = (parseInt(opacitySlider.value, 10) || 100) / 100;
+        const tc = hexToRgb01(textColor.value);
+        const bc = hexToRgb01(bgColor.value);
+        const drawBg = bgPill.checked;
+
+        const docPages = doc.getPages();
+        for (let i = 0; i < docPages.length; i++) {
+          const pNum = i + 1;
+          const label = map.get(pNum);
+          if (!label) continue;
+          progFill.style.width = `${Math.round(12 + ((i + 1) / docPages.length) * 80)}%`;
+          progText.textContent = `Numbering page ${pNum} of ${docPages.length}...`;
+
+          const page = docPages[i];
+          const box = page.getCropBox() || page.getMediaBox();
+          const bx = box.x || 0, by = box.y || 0, bw = box.width, bh = box.height;
+          const rot = ((page.getRotation().angle || 0) % 360 + 360) % 360;
+          const visW = (rot === 90 || rot === 270) ? bh : bw;
+          const visH = (rot === 90 || rot === 270) ? bw : bh;
+
+          const effPos = effectivePos(pNum);
+          const tw = font.widthOfTextAtSize(label, fs);
+          const u = effPos[1] === 'l' ? mx : effPos[1] === 'r' ? visW - mx - tw : (visW - tw) / 2;
+          const v = effPos[0] === 't' ? visH - my - fs * 0.78 : my;
+
+          if (drawBg) {
+            const px = 5, py = 3;
+            const bPos = visToPdf(u - px, v - py, bx, by, bw, bh, rot);
+            page.drawRectangle({
+              x: bPos.x, y: bPos.y,
+              width: tw + px * 2, height: fs * 0.78 + py * 2,
+              color: rgb(bc.r, bc.g, bc.b), opacity: alpha, rotate: degrees(rot)
+            });
+          }
+
+          const tPos = visToPdf(u, v, bx, by, bw, bh, rot);
+          page.drawText(label, {
+            x: tPos.x, y: tPos.y, size: fs, font,
+            color: rgb(tc.r, tc.g, tc.b), opacity: alpha, rotate: degrees(rot)
+          });
+        }
+
+        doc.setProducer('Creative North Labs');
+        progFill.style.width = '96%'; progText.textContent = 'Finalizing PDF...';
+        const savedBytes = await doc.save({ useObjectStreams: true });
+        const blob = new Blob([savedBytes], { type: 'application/pdf' });
+        if (outUrl) URL.revokeObjectURL(outUrl);
+        outUrl = URL.createObjectURL(blob);
+
+        let fname = (outName.value.trim() || 'numbered-document').replace(/[\\/:*?"<>|]/g, '-');
+        if (!fname.toLowerCase().endsWith('.pdf')) fname += '.pdf';
+
+        resTitle.textContent = fname;
+        resMeta.textContent = `Stamped ${count} of ${totalPages} page(s) • ${fmtSize(blob.size)} • Lossless Vector`;
+        dlBtn.href = outUrl; dlBtn.download = fname;
+        previewBtn.href = outUrl;
+        progFill.style.width = '100%'; progText.textContent = 'Done!';
+        resultCard.style.display = 'block';
+        resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        console.error(err);
+        showErr('Could not stamp page numbers on this PDF. Try avoiding special emojis in custom templates.');
+      } finally {
+        applyBtn.disabled = false; applyBtn.textContent = 'Add Page Numbers';
+        setTimeout(() => { progWrap.style.display = 'none'; }, 600);
+      }
+    });
+  </script>
+</body>
+</html>
